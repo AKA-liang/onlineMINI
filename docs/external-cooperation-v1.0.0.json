@@ -1,0 +1,1044 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "onlineMINI External Cooperation API",
+    "summary": "Chanmama natural-day product fulfilment verification component",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/external/live-cooperations/events": {
+      "post": {
+        "tags": [
+          "External cooperation"
+        ],
+        "summary": "Receive External Event",
+        "operationId": "receive_external_event_api_v1_external_live_cooperations_events_post",
+        "parameters": [
+          {
+            "name": "X-JZSY-App-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Jzsy-App-Id"
+            }
+          },
+          {
+            "name": "X-JZSY-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Jzsy-Timestamp"
+            }
+          },
+          {
+            "name": "X-JZSY-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Jzsy-Nonce"
+            }
+          },
+          {
+            "name": "X-JZSY-Sign",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Jzsy-Sign"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ExternalClaimedEvent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExternalCancelledEvent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExternalWindowExtendedEvent"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "eventType",
+                  "mapping": {
+                    "CLAIMED": "#/components/schemas/ExternalClaimedEvent",
+                    "CANCELLED": "#/components/schemas/ExternalCancelledEvent",
+                    "WINDOW_EXTENDED": "#/components/schemas/ExternalWindowExtendedEvent"
+                  }
+                },
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalEventReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid business input"
+          },
+          "401": {
+            "description": "Invalid or expired HMAC signature"
+          },
+          "409": {
+            "description": "Idempotency or immutable-data conflict"
+          },
+          "422": {
+            "description": "Request schema validation failed"
+          },
+          "503": {
+            "description": "Integration disabled"
+          }
+        },
+        "security": [
+          {
+            "HmacAppId": [],
+            "HmacTimestamp": [],
+            "HmacNonce": [],
+            "HmacSignature": []
+          }
+        ]
+      }
+    },
+    "/api/v1/external/live-cooperations/{cooperationId}/kols/{kolId}": {
+      "get": {
+        "tags": [
+          "External cooperation"
+        ],
+        "summary": "Get External Cooperation Status",
+        "operationId": "get_external_cooperation_status_api_v1_external_live_cooperations__cooperationId__kols__kolId__get",
+        "parameters": [
+          {
+            "name": "cooperationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cooperationid"
+            }
+          },
+          {
+            "name": "kolId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kolid"
+            }
+          },
+          {
+            "name": "X-JZSY-App-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Jzsy-App-Id"
+            }
+          },
+          {
+            "name": "X-JZSY-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Jzsy-Timestamp"
+            }
+          },
+          {
+            "name": "X-JZSY-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Jzsy-Nonce"
+            }
+          },
+          {
+            "name": "X-JZSY-Sign",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Jzsy-Sign"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalCooperationStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired HMAC signature"
+          },
+          "404": {
+            "description": "Cooperation task not found"
+          },
+          "409": {
+            "description": "Nonce was already used"
+          },
+          "503": {
+            "description": "Integration disabled"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HmacAppId": [],
+            "HmacTimestamp": [],
+            "HmacNonce": [],
+            "HmacSignature": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DataQuality": {
+        "type": "string",
+        "enum": [
+          "GOOD",
+          "DEGRADED"
+        ],
+        "title": "DataQuality"
+      },
+      "ExternalCallbackDeliveryView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "resultId": {
+            "type": "string",
+            "title": "Resultid"
+          },
+          "cooperationTaskId": {
+            "type": "string",
+            "title": "Cooperationtaskid"
+          },
+          "eventId": {
+            "type": "string",
+            "title": "Eventid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExternalCallbackStatus"
+          },
+          "attemptCount": {
+            "type": "integer",
+            "title": "Attemptcount"
+          },
+          "cycleAttemptCount": {
+            "type": "integer",
+            "title": "Cycleattemptcount"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "title": "Maxattempts"
+          },
+          "nextAttemptAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Nextattemptat"
+          },
+          "lastAttemptAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastattemptat"
+          },
+          "lastHttpStatus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lasthttpstatus"
+          },
+          "lastErrorType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lasterrortype"
+          },
+          "lastError": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lasterror"
+          },
+          "deliveredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliveredat"
+          },
+          "deadAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadat"
+          },
+          "manualReplayCount": {
+            "type": "integer",
+            "title": "Manualreplaycount"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "resultId",
+          "cooperationTaskId",
+          "eventId",
+          "status",
+          "attemptCount",
+          "cycleAttemptCount",
+          "maxAttempts",
+          "nextAttemptAt",
+          "manualReplayCount",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ExternalCallbackDeliveryView"
+      },
+      "ExternalCallbackStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "IN_FLIGHT",
+          "RETRY",
+          "DELIVERED",
+          "DEAD"
+        ],
+        "title": "ExternalCallbackStatus"
+      },
+      "ExternalCancelledEvent": {
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Eventid"
+          },
+          "eventType": {
+            "type": "string",
+            "const": "CANCELLED",
+            "title": "Eventtype"
+          },
+          "externalActivityId": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Externalactivityid"
+          },
+          "cooperationId": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Cooperationid"
+          },
+          "kolId": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Kolid"
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cancelledat"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "eventId",
+          "eventType",
+          "externalActivityId",
+          "cooperationId",
+          "kolId",
+          "cancelledAt",
+          "reason"
+        ],
+        "title": "ExternalCancelledEvent"
+      },
+      "ExternalClaimedEvent": {
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Eventid"
+          },
+          "eventType": {
+            "type": "string",
+            "const": "CLAIMED",
+            "title": "Eventtype"
+          },
+          "externalActivityId": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Externalactivityid"
+          },
+          "cooperationId": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Cooperationid"
+          },
+          "kolId": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Kolid"
+          },
+          "douyinAccount": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Douyinaccount"
+          },
+          "goodsId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[0-9]+$",
+            "title": "Goodsid"
+          },
+          "verificationStartDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Verificationstartdate"
+          },
+          "verificationEndDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Verificationenddate"
+          },
+          "timezone": {
+            "type": "string",
+            "const": "Asia/Shanghai",
+            "title": "Timezone",
+            "default": "Asia/Shanghai"
+          },
+          "claimedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Claimedat"
+          },
+          "callbackUrl": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Callbackurl"
+          },
+          "listenDurationDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3650.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listendurationdays"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "eventId",
+          "eventType",
+          "externalActivityId",
+          "cooperationId",
+          "kolId",
+          "douyinAccount",
+          "goodsId",
+          "verificationStartDate",
+          "verificationEndDate",
+          "claimedAt",
+          "callbackUrl"
+        ],
+        "title": "ExternalClaimedEvent"
+      },
+      "ExternalCooperationResultView": {
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "title": "Eventid"
+          },
+          "eventType": {
+            "$ref": "#/components/schemas/ExternalResultEventType"
+          },
+          "resultVersion": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Resultversion"
+          },
+          "externalActivityId": {
+            "type": "string",
+            "title": "Externalactivityid"
+          },
+          "cooperationId": {
+            "type": "string",
+            "title": "Cooperationid"
+          },
+          "kolId": {
+            "type": "string",
+            "title": "Kolid"
+          },
+          "goodsId": {
+            "type": "string",
+            "title": "Goodsid"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ExternalResult"
+          },
+          "verificationStartDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Verificationstartdate"
+          },
+          "verificationEndDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Verificationenddate"
+          },
+          "evidenceDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidencedate"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Verifiedat"
+          },
+          "evidenceSource": {
+            "type": "string",
+            "title": "Evidencesource"
+          },
+          "dataQuality": {
+            "$ref": "#/components/schemas/DataQuality"
+          },
+          "reasonCode": {
+            "type": "string",
+            "title": "Reasoncode"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "cooperationTaskId": {
+            "type": "string",
+            "title": "Cooperationtaskid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "eventId",
+          "eventType",
+          "resultVersion",
+          "externalActivityId",
+          "cooperationId",
+          "kolId",
+          "goodsId",
+          "result",
+          "verificationStartDate",
+          "verificationEndDate",
+          "verifiedAt",
+          "evidenceSource",
+          "dataQuality",
+          "reasonCode",
+          "id",
+          "cooperationTaskId",
+          "createdAt"
+        ],
+        "title": "ExternalCooperationResultView"
+      },
+      "ExternalCooperationStatus": {
+        "type": "string",
+        "enum": [
+          "RECEIVED",
+          "VERIFYING",
+          "COMPLETED",
+          "NOT_COMPLETED",
+          "UNRESOLVED",
+          "CANCELLED"
+        ],
+        "title": "ExternalCooperationStatus"
+      },
+      "ExternalCooperationStatusResponse": {
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/ExternalCooperationTaskView"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalCooperationResultView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalCallbackDeliveryView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task"
+        ],
+        "title": "ExternalCooperationStatusResponse"
+      },
+      "ExternalCooperationTaskView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "appId": {
+            "type": "string",
+            "title": "Appid"
+          },
+          "externalActivityId": {
+            "type": "string",
+            "title": "Externalactivityid"
+          },
+          "cooperationId": {
+            "type": "string",
+            "title": "Cooperationid"
+          },
+          "kolId": {
+            "type": "string",
+            "title": "Kolid"
+          },
+          "douyinAccount": {
+            "type": "string",
+            "title": "Douyinaccount"
+          },
+          "goodsId": {
+            "type": "string",
+            "title": "Goodsid"
+          },
+          "verificationStartDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Verificationstartdate"
+          },
+          "verificationEndDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Verificationenddate"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "claimedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Claimedat"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExternalCooperationStatus"
+          },
+          "currentResultVersion": {
+            "type": "integer",
+            "title": "Currentresultversion"
+          },
+          "activityId": {
+            "type": "string",
+            "title": "Activityid"
+          },
+          "activityMemberId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activitymemberid"
+          },
+          "cancelledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelledat"
+          },
+          "cancellationReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellationreason"
+          },
+          "lastResultAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastresultat"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "appId",
+          "externalActivityId",
+          "cooperationId",
+          "kolId",
+          "douyinAccount",
+          "goodsId",
+          "verificationStartDate",
+          "verificationEndDate",
+          "timezone",
+          "claimedAt",
+          "status",
+          "currentResultVersion",
+          "activityId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ExternalCooperationTaskView"
+      },
+      "ExternalEventReceipt": {
+        "properties": {
+          "receiptId": {
+            "type": "string",
+            "title": "Receiptid"
+          },
+          "eventId": {
+            "type": "string",
+            "title": "Eventid"
+          },
+          "eventType": {
+            "$ref": "#/components/schemas/ExternalInboundEventType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExternalInboundEventStatus"
+          },
+          "cooperationTaskId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooperationtaskid"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acceptedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "receiptId",
+          "eventId",
+          "eventType",
+          "status",
+          "acceptedAt"
+        ],
+        "title": "ExternalEventReceipt"
+      },
+      "ExternalInboundEventStatus": {
+        "type": "string",
+        "enum": [
+          "RECEIVED",
+          "APPLIED",
+          "FAILED"
+        ],
+        "title": "ExternalInboundEventStatus"
+      },
+      "ExternalInboundEventType": {
+        "type": "string",
+        "enum": [
+          "CLAIMED",
+          "CANCELLED",
+          "WINDOW_EXTENDED"
+        ],
+        "title": "ExternalInboundEventType"
+      },
+      "ExternalResult": {
+        "type": "string",
+        "enum": [
+          "COMPLETED",
+          "NOT_COMPLETED",
+          "UNRESOLVED",
+          "CANCELLED"
+        ],
+        "title": "ExternalResult"
+      },
+      "ExternalResultEventType": {
+        "type": "string",
+        "enum": [
+          "RESULT_FINALIZED",
+          "RESULT_CORRECTED"
+        ],
+        "title": "ExternalResultEventType"
+      },
+      "ExternalWindowExtendedEvent": {
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Eventid"
+          },
+          "eventType": {
+            "type": "string",
+            "const": "WINDOW_EXTENDED",
+            "title": "Eventtype"
+          },
+          "externalActivityId": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Externalactivityid"
+          },
+          "verificationEndDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Verificationenddate"
+          },
+          "extendedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Extendedat"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "eventId",
+          "eventType",
+          "externalActivityId",
+          "verificationEndDate",
+          "extendedAt",
+          "reason"
+        ],
+        "title": "ExternalWindowExtendedEvent"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HmacAppId": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-JZSY-App-Id"
+      },
+      "HmacTimestamp": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-JZSY-Timestamp"
+      },
+      "HmacNonce": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-JZSY-Nonce"
+      },
+      "HmacSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-JZSY-Sign"
+      }
+    }
+  }
+}

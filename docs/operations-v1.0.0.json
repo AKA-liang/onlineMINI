@@ -1,0 +1,2898 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "onlineMINI Private Operations API",
+    "summary": "Private operations surface for daily fulfilment verification",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness",
+        "operationId": "readiness_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "x-required-scopes": []
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Metrics",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-required-scopes": [
+          "ops:read"
+        ]
+      }
+    },
+    "/api/v1/ops/overview": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Get Overview",
+        "operationId": "get_overview_api_v1_ops_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsOverview"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-required-scopes": [
+          "ops:read"
+        ]
+      }
+    },
+    "/api/v1/ops/tasks": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Get Tasks",
+        "operationId": "get_tasks_api_v1_ops_tasks_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ExternalCooperationStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "external_activity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External Activity Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTaskList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:read"
+        ]
+      }
+    },
+    "/api/v1/ops/tasks/{task_id}": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Get Task",
+        "operationId": "get_task_api_v1_ops_tasks__task_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTaskView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:read"
+        ]
+      }
+    },
+    "/api/v1/ops/scans": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Get Scans",
+        "operationId": "get_scans_api_v1_ops_scans_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/HistoryScanStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "influencer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Influencer Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsScanList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:read"
+        ]
+      }
+    },
+    "/api/v1/ops/scans/{scan_id}": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Get Scan",
+        "operationId": "get_scan_api_v1_ops_scans__scan_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsScanDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:read"
+        ]
+      }
+    },
+    "/api/v1/ops/scans/{scan_id}/retry": {
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Retry Scan",
+        "operationId": "retry_scan_api_v1_ops_scans__scan_id__retry_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scan Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsReasonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsScanDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:history:retry"
+        ]
+      }
+    },
+    "/api/v1/ops/callbacks": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Get Callbacks",
+        "operationId": "get_callbacks_api_v1_ops_callbacks_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ExternalCallbackStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsCallbackList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:read"
+        ]
+      }
+    },
+    "/api/v1/ops/callbacks/{delivery_id}": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Get Callback",
+        "operationId": "get_callback_api_v1_ops_callbacks__delivery_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "delivery_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Delivery Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsCallbackDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:read"
+        ]
+      }
+    },
+    "/api/v1/ops/callbacks/{delivery_id}/replay": {
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Replay Callback",
+        "operationId": "replay_callback_api_v1_ops_callbacks__delivery_id__replay_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "delivery_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Delivery Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsReasonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsCallbackDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:callbacks:replay"
+        ]
+      }
+    },
+    "/api/v1/ops/providers/chanmama/accounts": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Get Chanmama Accounts",
+        "operationId": "get_chanmama_accounts_api_v1_ops_providers_chanmama_accounts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChanmamaAccountHealthList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-required-scopes": [
+          "ops:read"
+        ]
+      }
+    },
+    "/api/v1/ops/members/{member_id}/adjudications": {
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Create Adjudication",
+        "operationId": "create_adjudication_api_v1_ops_members__member_id__adjudications_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Member Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsAdjudicationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsAdjudicationView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:adjudicate"
+        ]
+      }
+    },
+    "/api/v1/ops/credentials": {
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Issue Credential",
+        "operationId": "issue_credential_api_v1_ops_credentials_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsCredentialCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsCredentialIssued"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:credentials:manage"
+        ]
+      },
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Get Credentials",
+        "operationId": "get_credentials_api_v1_ops_credentials_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "include_revoked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Revoked"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsCredentialList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:credentials:manage"
+        ]
+      }
+    },
+    "/api/v1/ops/credentials/{credential_id}/revoke": {
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Revoke Credential",
+        "operationId": "revoke_credential_api_v1_ops_credentials__credential_id__revoke_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "credential_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Credential Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsReasonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsCredentialView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "ops:credentials:manage"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdjudicationDecision": {
+        "type": "string",
+        "enum": [
+          "COMPLETED",
+          "NOT_COMPLETED",
+          "EXEMPT"
+        ],
+        "title": "AdjudicationDecision"
+      },
+      "ChanmamaAccountHealth": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "credential_version": {
+            "type": "string",
+            "title": "Credential Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "HEALTHY",
+              "COOLDOWN",
+              "AUTH_BLOCKED",
+              "UNKNOWN"
+            ],
+            "title": "Status"
+          },
+          "cooldown_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Reason"
+          },
+          "cooldown_seconds_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Seconds Remaining"
+          },
+          "max_qps": {
+            "type": "number",
+            "title": "Max Qps"
+          },
+          "max_concurrency": {
+            "type": "integer",
+            "title": "Max Concurrency"
+          },
+          "auth_error_count": {
+            "type": "integer",
+            "title": "Auth Error Count",
+            "default": 0
+          },
+          "auth_blocked_count": {
+            "type": "integer",
+            "title": "Auth Blocked Count",
+            "default": 0
+          },
+          "rate_limited_count": {
+            "type": "integer",
+            "title": "Rate Limited Count",
+            "default": 0
+          },
+          "transient_error_count": {
+            "type": "integer",
+            "title": "Transient Error Count",
+            "default": 0
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "last_failure_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure At"
+          },
+          "health_store_error": {
+            "type": "boolean",
+            "title": "Health Store Error",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_id",
+          "enabled",
+          "credential_version",
+          "status",
+          "max_qps",
+          "max_concurrency"
+        ],
+        "title": "ChanmamaAccountHealth"
+      },
+      "ChanmamaAccountHealthList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChanmamaAccountHealth"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ChanmamaAccountHealthList"
+      },
+      "DataQuality": {
+        "type": "string",
+        "enum": [
+          "GOOD",
+          "DEGRADED"
+        ],
+        "title": "DataQuality"
+      },
+      "ExternalCallbackAttemptOutcome": {
+        "type": "string",
+        "enum": [
+          "DELIVERED",
+          "RETRYABLE_FAILURE",
+          "PERMANENT_FAILURE"
+        ],
+        "title": "ExternalCallbackAttemptOutcome"
+      },
+      "ExternalCallbackAttemptTrigger": {
+        "type": "string",
+        "enum": [
+          "AUTOMATIC",
+          "MANUAL_REPLAY"
+        ],
+        "title": "ExternalCallbackAttemptTrigger"
+      },
+      "ExternalCallbackStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "IN_FLIGHT",
+          "RETRY",
+          "DELIVERED",
+          "DEAD"
+        ],
+        "title": "ExternalCallbackStatus"
+      },
+      "ExternalCooperationStatus": {
+        "type": "string",
+        "enum": [
+          "RECEIVED",
+          "VERIFYING",
+          "COMPLETED",
+          "NOT_COMPLETED",
+          "UNRESOLVED",
+          "CANCELLED"
+        ],
+        "title": "ExternalCooperationStatus"
+      },
+      "ExternalResult": {
+        "type": "string",
+        "enum": [
+          "COMPLETED",
+          "NOT_COMPLETED",
+          "UNRESOLVED",
+          "CANCELLED"
+        ],
+        "title": "ExternalResult"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HistoryConsumerStatus": {
+        "type": "string",
+        "enum": [
+          "WAITING",
+          "MATCHED",
+          "NO_MATCH",
+          "REVIEW_REQUIRED",
+          "INCOMPLETE",
+          "CANCELLED"
+        ],
+        "title": "HistoryConsumerStatus"
+      },
+      "HistoryScanScope": {
+        "type": "string",
+        "enum": [
+          "RECENT_7D",
+          "ACTIVITY_DATES"
+        ],
+        "title": "HistoryScanScope"
+      },
+      "HistoryScanStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "RUNNING",
+          "RETRY",
+          "SUCCEEDED",
+          "PARTIAL",
+          "FAILED",
+          "CANCELLED"
+        ],
+        "title": "HistoryScanStatus"
+      },
+      "OpsAdjudicationCreate": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/AdjudicationDecision"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision",
+          "reason"
+        ],
+        "title": "OpsAdjudicationCreate"
+      },
+      "OpsAdjudicationView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "activity_id": {
+            "type": "string",
+            "title": "Activity Id"
+          },
+          "activity_member_id": {
+            "type": "string",
+            "title": "Activity Member Id"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/AdjudicationDecision"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "activity_id",
+          "activity_member_id",
+          "decision",
+          "reason",
+          "created_at"
+        ],
+        "title": "OpsAdjudicationView"
+      },
+      "OpsCallbackAttemptView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "attempt_number": {
+            "type": "integer",
+            "title": "Attempt Number"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/ExternalCallbackAttemptTrigger"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalCallbackAttemptOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Type"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "attempt_number",
+          "trigger",
+          "started_at"
+        ],
+        "title": "OpsCallbackAttemptView"
+      },
+      "OpsCallbackDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "cooperation_task_id": {
+            "type": "string",
+            "title": "Cooperation Task Id"
+          },
+          "result_id": {
+            "type": "string",
+            "title": "Result Id"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "result_version": {
+            "type": "integer",
+            "title": "Result Version"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExternalCallbackStatus"
+          },
+          "callback_host": {
+            "type": "string",
+            "title": "Callback Host"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "title": "Attempt Count"
+          },
+          "cycle_attempt_count": {
+            "type": "integer",
+            "title": "Cycle Attempt Count"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "title": "Max Attempts"
+          },
+          "next_attempt_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Attempt At"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "last_http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Http Status"
+          },
+          "last_error_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Type"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "dead_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dead At"
+          },
+          "manual_replay_count": {
+            "type": "integer",
+            "title": "Manual Replay Count"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/OpsCallbackAttemptView"
+            },
+            "type": "array",
+            "title": "Attempts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "cooperation_task_id",
+          "result_id",
+          "event_id",
+          "result_version",
+          "status",
+          "callback_host",
+          "attempt_count",
+          "cycle_attempt_count",
+          "max_attempts",
+          "next_attempt_at",
+          "manual_replay_count",
+          "created_at",
+          "updated_at",
+          "payload",
+          "attempts"
+        ],
+        "title": "OpsCallbackDetail"
+      },
+      "OpsCallbackList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsCallbackView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "OpsCallbackList"
+      },
+      "OpsCallbackView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "cooperation_task_id": {
+            "type": "string",
+            "title": "Cooperation Task Id"
+          },
+          "result_id": {
+            "type": "string",
+            "title": "Result Id"
+          },
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "result_version": {
+            "type": "integer",
+            "title": "Result Version"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExternalCallbackStatus"
+          },
+          "callback_host": {
+            "type": "string",
+            "title": "Callback Host"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "title": "Attempt Count"
+          },
+          "cycle_attempt_count": {
+            "type": "integer",
+            "title": "Cycle Attempt Count"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "title": "Max Attempts"
+          },
+          "next_attempt_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Attempt At"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "last_http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Http Status"
+          },
+          "last_error_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Type"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "dead_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dead At"
+          },
+          "manual_replay_count": {
+            "type": "integer",
+            "title": "Manual Replay Count"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "cooperation_task_id",
+          "result_id",
+          "event_id",
+          "result_version",
+          "status",
+          "callback_host",
+          "attempt_count",
+          "cycle_attempt_count",
+          "max_attempts",
+          "next_attempt_at",
+          "manual_replay_count",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OpsCallbackView"
+      },
+      "OpsCredentialCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Scopes"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "scopes",
+          "reason"
+        ],
+        "title": "OpsCredentialCreate"
+      },
+      "OpsCredentialIssued": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "key_prefix": {
+            "type": "string",
+            "title": "Key Prefix"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "EXPIRED",
+              "REVOKED"
+            ],
+            "title": "Status"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "revoked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "api_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Token"
+          },
+          "token_returned": {
+            "type": "boolean",
+            "title": "Token Returned"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "key_prefix",
+          "scopes",
+          "status",
+          "created_at",
+          "updated_at",
+          "api_token",
+          "token_returned",
+          "message"
+        ],
+        "title": "OpsCredentialIssued"
+      },
+      "OpsCredentialList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsCredentialView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "OpsCredentialList"
+      },
+      "OpsCredentialView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "key_prefix": {
+            "type": "string",
+            "title": "Key Prefix"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "EXPIRED",
+              "REVOKED"
+            ],
+            "title": "Status"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "revoked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "key_prefix",
+          "scopes",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OpsCredentialView"
+      },
+      "OpsOverview": {
+        "properties": {
+          "tasks_total": {
+            "type": "integer",
+            "title": "Tasks Total"
+          },
+          "tasks_verifying": {
+            "type": "integer",
+            "title": "Tasks Verifying"
+          },
+          "tasks_terminal": {
+            "type": "integer",
+            "title": "Tasks Terminal"
+          },
+          "scans_pending": {
+            "type": "integer",
+            "title": "Scans Pending"
+          },
+          "scans_running": {
+            "type": "integer",
+            "title": "Scans Running"
+          },
+          "scans_incomplete": {
+            "type": "integer",
+            "title": "Scans Incomplete"
+          },
+          "callbacks_pending": {
+            "type": "integer",
+            "title": "Callbacks Pending"
+          },
+          "callbacks_dead": {
+            "type": "integer",
+            "title": "Callbacks Dead"
+          },
+          "measured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Measured At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tasks_total",
+          "tasks_verifying",
+          "tasks_terminal",
+          "scans_pending",
+          "scans_running",
+          "scans_incomplete",
+          "callbacks_pending",
+          "callbacks_dead",
+          "measured_at"
+        ],
+        "title": "OpsOverview"
+      },
+      "OpsProductView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "page_id": {
+            "type": "string",
+            "title": "Page Id"
+          },
+          "product_id": {
+            "type": "string",
+            "title": "Product Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "product_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Url"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "shop_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Id"
+          },
+          "shop_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shop Name"
+          },
+          "temporal_precision": {
+            "type": "string",
+            "title": "Temporal Precision"
+          },
+          "data_quality": {
+            "$ref": "#/components/schemas/DataQuality"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Captured At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "page_id",
+          "product_id",
+          "temporal_precision",
+          "data_quality",
+          "captured_at"
+        ],
+        "title": "OpsProductView"
+      },
+      "OpsReasonRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "OpsReasonRequest"
+      },
+      "OpsScanConsumerView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "activity_id": {
+            "type": "string",
+            "title": "Activity Id"
+          },
+          "activity_member_id": {
+            "type": "string",
+            "title": "Activity Member Id"
+          },
+          "target_product_id": {
+            "type": "string",
+            "title": "Target Product Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HistoryConsumerStatus"
+          },
+          "matched_observation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Observation Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "activity_id",
+          "activity_member_id",
+          "target_product_id",
+          "status"
+        ],
+        "title": "OpsScanConsumerView"
+      },
+      "OpsScanDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "influencer_id": {
+            "type": "string",
+            "title": "Influencer Id"
+          },
+          "douyin_account": {
+            "type": "string",
+            "title": "Douyin Account"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/HistoryScanScope"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HistoryScanStatus"
+          },
+          "query_start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Query Start Date"
+          },
+          "query_end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Query End Date"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "expected_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Pages"
+          },
+          "pages_fetched": {
+            "type": "integer",
+            "title": "Pages Fetched"
+          },
+          "records_fetched": {
+            "type": "integer",
+            "title": "Records Fetched"
+          },
+          "complete_attempt_count": {
+            "type": "integer",
+            "title": "Complete Attempt Count"
+          },
+          "is_complete": {
+            "type": "boolean",
+            "title": "Is Complete"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "title": "Attempt Count"
+          },
+          "available_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Available At"
+          },
+          "lease_generation": {
+            "type": "integer",
+            "title": "Lease Generation"
+          },
+          "lease_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease Expires At"
+          },
+          "termination_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termination Reason"
+          },
+          "last_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Code"
+          },
+          "last_error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Message"
+          },
+          "captured_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "consumers": {
+            "items": {
+              "$ref": "#/components/schemas/OpsScanConsumerView"
+            },
+            "type": "array",
+            "title": "Consumers"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/OpsScanPageView"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/OpsProductView"
+            },
+            "type": "array",
+            "title": "Products"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "influencer_id",
+          "douyin_account",
+          "scope",
+          "status",
+          "query_start_date",
+          "query_end_date",
+          "pages_fetched",
+          "records_fetched",
+          "complete_attempt_count",
+          "is_complete",
+          "attempt_count",
+          "available_at",
+          "lease_generation",
+          "created_at",
+          "updated_at",
+          "pages",
+          "products"
+        ],
+        "title": "OpsScanDetail"
+      },
+      "OpsScanList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsScanView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "OpsScanList"
+      },
+      "OpsScanPageView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "attempt_generation": {
+            "type": "integer",
+            "title": "Attempt Generation"
+          },
+          "page_number": {
+            "type": "integer",
+            "title": "Page Number"
+          },
+          "record_count": {
+            "type": "integer",
+            "title": "Record Count"
+          },
+          "reported_total_pages": {
+            "type": "integer",
+            "title": "Reported Total Pages"
+          },
+          "response_sha256": {
+            "type": "string",
+            "title": "Response Sha256"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Captured At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "attempt_generation",
+          "page_number",
+          "record_count",
+          "reported_total_pages",
+          "response_sha256",
+          "captured_at"
+        ],
+        "title": "OpsScanPageView"
+      },
+      "OpsScanView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "influencer_id": {
+            "type": "string",
+            "title": "Influencer Id"
+          },
+          "douyin_account": {
+            "type": "string",
+            "title": "Douyin Account"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/HistoryScanScope"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HistoryScanStatus"
+          },
+          "query_start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Query Start Date"
+          },
+          "query_end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Query End Date"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "expected_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Pages"
+          },
+          "pages_fetched": {
+            "type": "integer",
+            "title": "Pages Fetched"
+          },
+          "records_fetched": {
+            "type": "integer",
+            "title": "Records Fetched"
+          },
+          "complete_attempt_count": {
+            "type": "integer",
+            "title": "Complete Attempt Count"
+          },
+          "is_complete": {
+            "type": "boolean",
+            "title": "Is Complete"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "title": "Attempt Count"
+          },
+          "available_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Available At"
+          },
+          "lease_generation": {
+            "type": "integer",
+            "title": "Lease Generation"
+          },
+          "lease_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease Expires At"
+          },
+          "termination_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termination Reason"
+          },
+          "last_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Code"
+          },
+          "last_error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Message"
+          },
+          "captured_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "consumers": {
+            "items": {
+              "$ref": "#/components/schemas/OpsScanConsumerView"
+            },
+            "type": "array",
+            "title": "Consumers"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "influencer_id",
+          "douyin_account",
+          "scope",
+          "status",
+          "query_start_date",
+          "query_end_date",
+          "pages_fetched",
+          "records_fetched",
+          "complete_attempt_count",
+          "is_complete",
+          "attempt_count",
+          "available_at",
+          "lease_generation",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OpsScanView"
+      },
+      "OpsTaskList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpsTaskView"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "OpsTaskList"
+      },
+      "OpsTaskView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "app_id": {
+            "type": "string",
+            "title": "App Id"
+          },
+          "external_activity_id": {
+            "type": "string",
+            "title": "External Activity Id"
+          },
+          "cooperation_id": {
+            "type": "string",
+            "title": "Cooperation Id"
+          },
+          "kol_id": {
+            "type": "string",
+            "title": "Kol Id"
+          },
+          "douyin_account": {
+            "type": "string",
+            "title": "Douyin Account"
+          },
+          "goods_id": {
+            "type": "string",
+            "title": "Goods Id"
+          },
+          "verification_start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Verification Start Date"
+          },
+          "verification_end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Verification End Date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExternalCooperationStatus"
+          },
+          "data_quality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataQuality"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result_version": {
+            "type": "integer",
+            "title": "Result Version"
+          },
+          "activity_id": {
+            "type": "string",
+            "title": "Activity Id"
+          },
+          "activity_member_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Member Id"
+          },
+          "claimed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Claimed At"
+          },
+          "last_result_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Result At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "app_id",
+          "external_activity_id",
+          "cooperation_id",
+          "kol_id",
+          "douyin_account",
+          "goods_id",
+          "verification_start_date",
+          "verification_end_date",
+          "status",
+          "result_version",
+          "activity_id",
+          "claimed_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OpsTaskView"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

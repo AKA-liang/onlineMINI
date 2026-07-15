@@ -1,0 +1,13 @@
+.git
+.env
+.backups
+.removed-gateway
+.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/node_modules
+data
+logs
+artifacts

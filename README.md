@@ -1,0 +1,125 @@
+# onlineMINI
+
+onlineMINI 是一个独立的 API-only 日级履约验证组件。合作方按达人推送活动任务，组件在活动结束后按北京时间自然日拉取蝉妈妈全部商品分页，只用抖音原始 `product_id` 字符串精确匹配，并将全部终态可靠回调给合作方。
+
+项目不依赖其他业务项目或终端采集链路。PostgreSQL 是业务事实源；Redis 仅用于 Celery、限流、Token 与短期状态。
+
+## 运行逻辑
+
+1. 公网 API 接收并可靠落库 `CLAIMED`、`CANCELLED`、`WINDOW_EXTENDED` 事件。
+2. 同一 `externalActivityId` 的达人归入同一活动；商品、日期和时区必须一致。
+3. 活动结束 60 分钟后开始扫描，未命中时每小时重扫。
+4. 任一完整或部分扫描精确命中目标 `product_id` 即结算 `COMPLETED`。
+5. `NOT_COMPLETED` 至少需要两次完整全分页未命中，且最后一次不早于活动结束后 24 小时。
+6. 活动结束后 48 小时仍无法获得完整覆盖时结算 `UNRESOLVED`，绝不把接口异常、达人未覆盖或分页不完整误判为未完成。
+7. `COMPLETED`、`NOT_COMPLETED`、`UNRESOLVED`、`CANCELLED` 均生成版本化结果并异步回调。
+
+## Docker 服务
+
+| 服务 | 用途 | 默认暴露 |
+|---|---|---|
+| `postgres` | PostgreSQL 16 业务事实源 | 仅 Compose 内网 |
+| `redis` | Celery、限流、Token 和短期状态 | 仅 Compose 内网 |
+| `migrate` | 启动前执行 Alembic 迁移 | 一次性任务 |
+| `public-api` | 合作方事件接收与状态查询 | `0.0.0.0:8000` |
+| `ops-api` | 私网运维、证据、重试和指标 | `127.0.0.1:8001` |
+| `worker` | 扫描、结算与回调异步任务 | 仅 Compose 内网 |
+| `scheduler` | 状态推进、扫描、租约恢复和保留策略 | 仅 Compose 内网 |
+
+## 启动
+
+要求 Docker Compose；本地开发后端要求 Python 3.12。
+
+```powershell
+Copy-Item .env.example .env
+# 在 .env 或秘密管理系统中配置蝉妈妈账号、合作方 HMAC 和回调白名单。
+docker compose up --build -d
+docker compose ps
+docker compose logs -f public-api ops-api worker scheduler
+```
+
+开发环境可访问：
+
+- 公网 OpenAPI：`http://localhost:8000/docs`
+- 私网运维 OpenAPI：`http://localhost:8001/docs`
+- 存活探针：`GET /health/live`
+- 私网就绪探针：`GET http://localhost:8001/health/ready`
+- 当前开发机局域网 public-api：`http://192.168.168.157:8000`（2026-07-15 实测，IP 可能变化）
+- 完整调用、HMAC 示例和防火墙检查见 [Base URL 与局域网调用](docs/base-url-and-lan-access.md)
+
+生产环境不会暴露动态 OpenAPI。静态版本化规范位于 `docs/`。
+
+首次部署后显式创建运维凭据，明文 Token 只显示一次：
+
+```powershell
+docker compose exec ops-api python -m app.management.bootstrap_ops_credential
+```
+
+妥善保存输出，随后从部署环境移除任何人工指定的 `BOOTSTRAP_OPS_CREDENTIAL_SECRET`。组件不会自动创建交互式用户，运维调用只使用可撤销 API Key。
+
+## API
+
+公网合作接口使用原始请求字节 HMAC-SHA256 鉴权：
+
+- `POST /api/v1/external/live-cooperations/events`
+- `GET /api/v1/external/live-cooperations/{cooperationId}/kols/{kolId}`
+- 请求头：`X-JZSY-App-Id`、`X-JZSY-Timestamp`、`X-JZSY-Nonce`、`X-JZSY-Sign`
+
+私网运维接口使用可撤销 Bearer API Key，提供任务、扫描证据、扫描重试、回调死信重放、蝉妈妈账号健康、人工裁决、凭据管理与 `/metrics`。写操作要求 `Idempotency-Key` 和操作原因，并写入不可删除的审计记录。
+
+所有商品、合作单和达人 ID 必须作为 JSON 字符串传输；禁止把 19 位商品 ID 转换为 JSON Number、浮点数或科学计数法。
+
+## 蝉妈妈账号池
+
+启用历史商品查询并通过秘密管理系统注入账号池：
+
+```dotenv
+CHANMAMA_HISTORY_CALLS_ENABLED=true
+CHANMAMA_ACCOUNTS_JSON=[{"accountId":"cm-01","username":"<username>","password":"<password>","enabled":true,"credentialVersion":1,"maxQps":2.0,"maxConcurrency":2}]
+```
+
+- `accountId` 必须稳定且唯一；生产建议至少两个启用账号。
+- 修改密码时递增 `credentialVersion`，然后滚动重启后端服务，避免复用旧 Token。
+- 每个账号拥有独立 Token、刷新锁、QPS/并发限制、冷却和健康状态。
+- 分页中途发生认证、限流或网络故障时，当前账号进入冷却，备用账号从第一页重新扫描。
+- 零账号或全部账号不可用不会让 API 就绪探针失败，但任务最终只能产生 `UNRESOLVED`。
+
+## 外部合作配置
+
+外部集成默认关闭。联调前至少配置：
+
+```dotenv
+EXTERNAL_COOPERATION_ENABLED=true
+EXTERNAL_COOPERATION_APP_ID=<partner-app-id>
+EXTERNAL_COOPERATION_APP_SECRET=<at-least-32-random-characters>
+EXTERNAL_CALLBACK_ALLOWED_HOSTS=callback.example.com
+```
+
+回调仅允许白名单中的 HTTPS 主机，不跟随重定向，并执行 DNS/IP 安全校验。密钥轮换时可短期配置 `EXTERNAL_COOPERATION_PREVIOUS_APP_SECRET`；入站同时接受新旧密钥，出站只使用当前密钥。
+
+不要把真实账号、密码、Token、HMAC secret 或运维 API Key 提交到仓库。生产必须使用 TLS、强数据库凭据和秘密管理系统，并保持 `ops-api` 仅私网可达。
+
+## 文档
+
+- [Base URL 与局域网调用](docs/base-url-and-lan-access.md)
+- [合作方接口说明](docs/external-cooperation-api.md)
+- [合作方交付版接口文档](docs/shijie-live-cooperation-api-v1.0.0.md)
+- [公网 OpenAPI 1.0.0](docs/external-cooperation-v1.0.0.json)
+- [私网运维接口](docs/operations-api.md)
+- [私网 OpenAPI 1.0.0](docs/operations-v1.0.0.json)
+- [系统架构](docs/architecture.md)
+- [蝉妈妈账号池](docs/chanmama-account-pool.md)
+- [生产准入](docs/production-readiness.md)
+- [项目完整说明](docs/project-overview.md)
+
+## 质量检查
+
+```powershell
+cd backend
+python -m pip install -e ".[dev]"
+ruff check app tests
+mypy app
+pytest -q
+```
+
+当前数据库基线只包含活动、达人、日级扫描证据、外部合作、运维凭据和审计相关的 19 张表。

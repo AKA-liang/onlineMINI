@@ -1,0 +1,167 @@
+name: onlinemini
+
+x-backend-env: &backend-env
+  APP_ENV: ${APP_ENV:-development}
+  PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-http://localhost:8000}
+  OPS_API_BASE_URL: ${OPS_API_BASE_URL:-http://localhost:8001}
+  DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://onlinemini:onlinemini@postgres:5432/onlinemini}
+  DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-20}
+  DATABASE_MAX_OVERFLOW: ${DATABASE_MAX_OVERFLOW:-20}
+  DATABASE_POOL_TIMEOUT_SECONDS: ${DATABASE_POOL_TIMEOUT_SECONDS:-30}
+  DATABASE_STATEMENT_TIMEOUT_MS: ${DATABASE_STATEMENT_TIMEOUT_MS:-30000}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/1}
+  CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/2}
+  OBSERVATION_RETENTION_DAYS: ${OBSERVATION_RETENTION_DAYS:-180}
+  BUSINESS_RETENTION_DAYS: ${BUSINESS_RETENTION_DAYS:-1095}
+
+  CHANMAMA_REQUEST_TIMEOUT_SECONDS: ${CHANMAMA_REQUEST_TIMEOUT_SECONDS:-30}
+  CHANMAMA_MAX_ACCOUNTS_PER_PROBE: ${CHANMAMA_MAX_ACCOUNTS_PER_PROBE:-8}
+  CHANMAMA_AUTH_COOLDOWN_SECONDS: ${CHANMAMA_AUTH_COOLDOWN_SECONDS:-300}
+  CHANMAMA_RATE_LIMIT_COOLDOWN_SECONDS: ${CHANMAMA_RATE_LIMIT_COOLDOWN_SECONDS:-120}
+  CHANMAMA_TRANSIENT_COOLDOWN_SECONDS: ${CHANMAMA_TRANSIENT_COOLDOWN_SECONDS:-30}
+  CHANMAMA_ACCOUNT_DEFAULT_MAX_QPS: ${CHANMAMA_ACCOUNT_DEFAULT_MAX_QPS:-2.0}
+  CHANMAMA_ACCOUNT_DEFAULT_MAX_CONCURRENCY: ${CHANMAMA_ACCOUNT_DEFAULT_MAX_CONCURRENCY:-2}
+  CHANMAMA_HISTORY_CALLS_ENABLED: ${CHANMAMA_HISTORY_CALLS_ENABLED:-false}
+  CHANMAMA_HISTORY_TIMEOUT_SECONDS: ${CHANMAMA_HISTORY_TIMEOUT_SECONDS:-30}
+  CHANMAMA_HISTORY_PAGE_SIZE: ${CHANMAMA_HISTORY_PAGE_SIZE:-50}
+  CHANMAMA_HISTORY_MAX_PAGES: ${CHANMAMA_HISTORY_MAX_PAGES:-100}
+  CHANMAMA_HISTORY_SCAN_MAX_ATTEMPTS: ${CHANMAMA_HISTORY_SCAN_MAX_ATTEMPTS:-5}
+  CHANMAMA_HISTORY_RETRY_BASE_SECONDS: ${CHANMAMA_HISTORY_RETRY_BASE_SECONDS:-60}
+  CHANMAMA_HISTORY_LOOKBACK_HOURS: ${CHANMAMA_HISTORY_LOOKBACK_HOURS:-72}
+  CHANMAMA_HISTORY_LEASE_SECONDS: ${CHANMAMA_HISTORY_LEASE_SECONDS:-180}
+  CHANMAMA_HISTORY_LEASE_RECOVERY_INTERVAL_SECONDS: ${CHANMAMA_HISTORY_LEASE_RECOVERY_INTERVAL_SECONDS:-30}
+  DAILY_HISTORY_INITIAL_DELAY_MINUTES: ${DAILY_HISTORY_INITIAL_DELAY_MINUTES:-60}
+  DAILY_HISTORY_REFRESH_INTERVAL_MINUTES: ${DAILY_HISTORY_REFRESH_INTERVAL_MINUTES:-60}
+  DAILY_HISTORY_NO_MATCH_CONFIRMATIONS: ${DAILY_HISTORY_NO_MATCH_CONFIRMATIONS:-2}
+  DAILY_HISTORY_NEGATIVE_DELAY_HOURS: ${DAILY_HISTORY_NEGATIVE_DELAY_HOURS:-24}
+  DAILY_HISTORY_SETTLEMENT_DEADLINE_HOURS: ${DAILY_HISTORY_SETTLEMENT_DEADLINE_HOURS:-48}
+
+  EXTERNAL_HMAC_MAX_SKEW_SECONDS: ${EXTERNAL_HMAC_MAX_SKEW_SECONDS:-300}
+  EXTERNAL_HMAC_NONCE_TTL_SECONDS: ${EXTERNAL_HMAC_NONCE_TTL_SECONDS:-600}
+  EXTERNAL_CALLBACK_TIMEOUT_SECONDS: ${EXTERNAL_CALLBACK_TIMEOUT_SECONDS:-15}
+  EXTERNAL_CALLBACK_LEASE_SECONDS: ${EXTERNAL_CALLBACK_LEASE_SECONDS:-120}
+  EXTERNAL_CALLBACK_RETRY_SCHEDULE_SECONDS: ${EXTERNAL_CALLBACK_RETRY_SCHEDULE_SECONDS:-30,120,600,1800,7200,21600,86400}
+
+x-chanmama-credentials: &chanmama-credentials
+  CHANMAMA_USERNAME: ${CHANMAMA_USERNAME:-}
+  CHANMAMA_PASSWORD: ${CHANMAMA_PASSWORD:-}
+  CHANMAMA_ACCOUNT_ID: ${CHANMAMA_ACCOUNT_ID:-}
+  CHANMAMA_ACCOUNTS_JSON: ${CHANMAMA_ACCOUNTS_JSON:-}
+
+x-external-credentials: &external-credentials
+  EXTERNAL_COOPERATION_ENABLED: ${EXTERNAL_COOPERATION_ENABLED:-false}
+  EXTERNAL_COOPERATION_APP_ID: ${EXTERNAL_COOPERATION_APP_ID:-}
+  EXTERNAL_COOPERATION_APP_SECRET: ${EXTERNAL_COOPERATION_APP_SECRET:-}
+  EXTERNAL_COOPERATION_PREVIOUS_APP_SECRET: ${EXTERNAL_COOPERATION_PREVIOUS_APP_SECRET:-}
+  EXTERNAL_CALLBACK_ALLOWED_HOSTS: ${EXTERNAL_CALLBACK_ALLOWED_HOSTS:-}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-onlinemini}
+      POSTGRES_USER: ${POSTGRES_USER:-onlinemini}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-onlinemini}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-onlinemini} -d $${POSTGRES_DB:-onlinemini}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ./backend
+    command: ["alembic", "upgrade", "head"]
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  public-api:
+    build:
+      context: ./backend
+    command: ["uvicorn", "app.public_main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+    environment:
+      <<: [*backend-env, *external-credentials]
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ops-api:
+    build:
+      context: ./backend
+    command: ["uvicorn", "app.ops_main:app", "--host", "0.0.0.0", "--port", "8001", "--proxy-headers"]
+    environment:
+      <<: [*backend-env, *chanmama-credentials]
+      BOOTSTRAP_OPS_CREDENTIAL_NAME: ${BOOTSTRAP_OPS_CREDENTIAL_NAME:-liangtao-ops}
+      BOOTSTRAP_OPS_CREDENTIAL_SECRET: ${BOOTSTRAP_OPS_CREDENTIAL_SECRET:-}
+      BOOTSTRAP_OPS_CREDENTIAL_SCOPES: ${BOOTSTRAP_OPS_CREDENTIAL_SCOPES:-*}
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health/live')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+    command: ["celery", "-A", "app.tasks.celery_app:celery_app", "worker", "-l", "info", "--concurrency", "4", "--prefetch-multiplier", "1"]
+    environment:
+      <<: [*backend-env, *chanmama-credentials, *external-credentials]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  scheduler:
+    build:
+      context: ./backend
+    command: ["celery", "-A", "app.tasks.celery_app:celery_app", "beat", "-l", "info"]
+    environment: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
