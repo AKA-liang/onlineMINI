@@ -3,15 +3,12 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
-from app.enums import ActivityStatus, DataQuality, MemberStatus
+from app.enums import ActivityStatus, MemberStatus
 from app.models import Activity, ActivityMember
 from app.services.events import now_utc
-from app.services.external_results import materialize_external_result
 from app.services.history import (
-    daily_history_ready_at,
     daily_settlement_deadline,
-    request_activity_history_scans,
+    reconcile_expired_finished_daily_activity,
 )
 
 TERMINAL_MEMBERS = {
@@ -27,12 +24,12 @@ async def advance_activity_states(session: AsyncSession) -> dict[str, int]:
     """Advance the API-only, daily-Chanmama activity state machine.
 
     The history service owns positive and confirmed-negative decisions.  This
-    coordinator starts scans after the one-hour indexing delay and converts
-    still-undecidable members to UNRESOLVED only at the 48-hour deadline.
+    The daily history coordinator owns 09:00 rolling scans. This state machine
+    only advances aggregate states and converts still-undecidable members to
+    UNRESOLVED at the 48-hour safety deadline.
     """
 
     now = now_utc()
-    settings = get_settings()
     counts = {"activated": 0, "settling": 0, "finished": 0}
 
     scheduled = list(
@@ -90,15 +87,8 @@ async def advance_activity_states(session: AsyncSession) -> dict[str, int]:
         if activity.settling_deadline_at != deadline:
             activity.settling_deadline_at = deadline
 
-        if now >= daily_history_ready_at(activity):
-            await request_activity_history_scans(
-                session,
-                activity.id,
-                include_recent_7d=False,
-                retry_incomplete=True,
-                page_size=settings.chanmama_history_page_size,
-            )
-            # Consumer evaluation may have moved members to terminal states.
+        if now >= deadline:
+            await reconcile_expired_finished_daily_activity(session, activity.id)
             await session.flush()
 
         members = list(
@@ -109,15 +99,8 @@ async def advance_activity_states(session: AsyncSession) -> dict[str, int]:
             )
         )
         undecided = [member for member in members if member.status not in TERMINAL_MEMBERS]
-        if undecided and now < deadline:
+        if undecided:
             continue
-
-        for member in undecided:
-            member.status = MemberStatus.UNRESOLVED
-            member.status_reason = "CHANMAMA_DAILY_UNRESOLVED:NO_COMPLETE_HISTORY_SCAN"
-            member.data_quality = DataQuality.DEGRADED
-            member.version += 1
-            await materialize_external_result(session, member.id)
 
         activity.status = ActivityStatus.FINISHED
         activity.finished_at = now

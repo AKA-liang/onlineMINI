@@ -11,7 +11,8 @@
         "tags": [
           "External cooperation"
         ],
-        "summary": "Receive External Event",
+        "summary": "接收合作任务事件",
+        "description": "接收 CLAIMED、CANCELLED 或 WINDOW_EXTENDED 事件。成功响应只表示事件已经可靠持久化并应用，不表示商品履约验证已经完成；终态通过回调和状态查询提供。",
         "operationId": "receive_external_event_api_v1_external_live_cooperations_events_post",
         "parameters": [
           {
@@ -20,8 +21,10 @@
             "required": true,
             "schema": {
               "type": "string",
+              "description": "合作方应用 ID，必须与签名原文中的 appId 完全一致。",
               "title": "X-Jzsy-App-Id"
-            }
+            },
+            "description": "合作方应用 ID，必须与签名原文中的 appId 完全一致。"
           },
           {
             "name": "X-JZSY-Timestamp",
@@ -29,8 +32,10 @@
             "required": true,
             "schema": {
               "type": "string",
+              "description": "Unix 秒级时间戳；允许与服务端时间相差最多 300 秒。",
               "title": "X-Jzsy-Timestamp"
-            }
+            },
+            "description": "Unix 秒级时间戳；允许与服务端时间相差最多 300 秒。"
           },
           {
             "name": "X-JZSY-Nonce",
@@ -38,8 +43,10 @@
             "required": true,
             "schema": {
               "type": "string",
+              "description": "8～128 个可打印 ASCII 字符；同一 App ID 下不得重复使用。",
               "title": "X-Jzsy-Nonce"
-            }
+            },
+            "description": "8～128 个可打印 ASCII 字符；同一 App ID 下不得重复使用。"
           },
           {
             "name": "X-JZSY-Sign",
@@ -47,8 +54,10 @@
             "required": true,
             "schema": {
               "type": "string",
+              "description": "基于实际请求体原始字节计算的 64 位小写十六进制 HMAC-SHA256。",
               "title": "X-Jzsy-Sign"
-            }
+            },
+            "description": "基于实际请求体原始字节计算的 64 位小写十六进制 HMAC-SHA256。"
           }
         ],
         "requestBody": {
@@ -92,19 +101,19 @@
             }
           },
           "400": {
-            "description": "Invalid business input"
+            "description": "业务字段或操作不合法"
           },
           "401": {
-            "description": "Invalid or expired HMAC signature"
+            "description": "HMAC 签名、App ID、时间戳或 nonce 无效"
           },
           "409": {
-            "description": "Idempotency or immutable-data conflict"
+            "description": "事件幂等冲突、nonce 重放或不可变业务数据冲突"
           },
           "422": {
-            "description": "Request schema validation failed"
+            "description": "请求 JSON 结构或字段类型校验失败"
           },
           "503": {
-            "description": "Integration disabled"
+            "description": "外部合作集成尚未启用"
           }
         },
         "security": [
@@ -122,7 +131,8 @@
         "tags": [
           "External cooperation"
         ],
-        "summary": "Get External Cooperation Status",
+        "summary": "查询单个达人合作任务",
+        "description": "按合作方合作单编号和达人编号查询任务、最新终态结果及其回调投递状态。GET 请求参与 HMAC 签名的原始请求体为空字节。",
         "operationId": "get_external_cooperation_status_api_v1_external_live_cooperations__cooperationId__kols__kolId__get",
         "parameters": [
           {
@@ -131,8 +141,10 @@
             "required": true,
             "schema": {
               "type": "string",
+              "description": "合作方合作单编号。",
               "title": "Cooperationid"
-            }
+            },
+            "description": "合作方合作单编号。"
           },
           {
             "name": "kolId",
@@ -140,8 +152,10 @@
             "required": true,
             "schema": {
               "type": "string",
+              "description": "合作方内部达人编号。",
               "title": "Kolid"
-            }
+            },
+            "description": "合作方内部达人编号。"
           },
           {
             "name": "X-JZSY-App-Id",
@@ -149,8 +163,10 @@
             "required": true,
             "schema": {
               "type": "string",
+              "description": "合作方应用 ID，必须与签名原文中的 appId 完全一致。",
               "title": "X-Jzsy-App-Id"
-            }
+            },
+            "description": "合作方应用 ID，必须与签名原文中的 appId 完全一致。"
           },
           {
             "name": "X-JZSY-Timestamp",
@@ -158,8 +174,10 @@
             "required": true,
             "schema": {
               "type": "string",
+              "description": "Unix 秒级时间戳；允许与服务端时间相差最多 300 秒。",
               "title": "X-Jzsy-Timestamp"
-            }
+            },
+            "description": "Unix 秒级时间戳；允许与服务端时间相差最多 300 秒。"
           },
           {
             "name": "X-JZSY-Nonce",
@@ -167,8 +185,10 @@
             "required": true,
             "schema": {
               "type": "string",
+              "description": "8～128 个可打印 ASCII 字符；同一 App ID 下不得重复使用。",
               "title": "X-Jzsy-Nonce"
-            }
+            },
+            "description": "8～128 个可打印 ASCII 字符；同一 App ID 下不得重复使用。"
           },
           {
             "name": "X-JZSY-Sign",
@@ -176,8 +196,10 @@
             "required": true,
             "schema": {
               "type": "string",
+              "description": "基于实际请求体原始字节计算的 64 位小写十六进制 HMAC-SHA256。",
               "title": "X-Jzsy-Sign"
-            }
+            },
+            "description": "基于实际请求体原始字节计算的 64 位小写十六进制 HMAC-SHA256。"
           }
         ],
         "responses": {
@@ -192,16 +214,16 @@
             }
           },
           "401": {
-            "description": "Invalid or expired HMAC signature"
+            "description": "HMAC 签名、App ID、时间戳或 nonce 无效"
           },
           "404": {
-            "description": "Cooperation task not found"
+            "description": "合作任务不存在"
           },
           "409": {
-            "description": "Nonce was already used"
+            "description": "nonce 已被使用"
           },
           "503": {
-            "description": "Integration disabled"
+            "description": "外部合作集成尚未启用"
           },
           "422": {
             "description": "Validation Error",
@@ -239,39 +261,48 @@
         "properties": {
           "id": {
             "type": "string",
-            "title": "Id"
+            "title": "Id",
+            "description": "onlineMINI 内部回调投递记录 UUID。"
           },
           "resultId": {
             "type": "string",
-            "title": "Resultid"
+            "title": "Resultid",
+            "description": "本次投递对应的内部结果记录 UUID。"
           },
           "cooperationTaskId": {
             "type": "string",
-            "title": "Cooperationtaskid"
+            "title": "Cooperationtaskid",
+            "description": "本次投递对应的内部合作任务 UUID。"
           },
           "eventId": {
             "type": "string",
-            "title": "Eventid"
+            "title": "Eventid",
+            "description": "回调负载中的结果事件唯一编号。"
           },
           "status": {
-            "$ref": "#/components/schemas/ExternalCallbackStatus"
+            "$ref": "#/components/schemas/ExternalCallbackStatus",
+            "description": "投递状态：PENDING、IN_FLIGHT、RETRY、DELIVERED 或 DEAD。"
           },
           "attemptCount": {
             "type": "integer",
-            "title": "Attemptcount"
+            "title": "Attemptcount",
+            "description": "该投递生命周期内累计尝试次数。"
           },
           "cycleAttemptCount": {
             "type": "integer",
-            "title": "Cycleattemptcount"
+            "title": "Cycleattemptcount",
+            "description": "当前自动重试周期内的尝试次数。"
           },
           "maxAttempts": {
             "type": "integer",
-            "title": "Maxattempts"
+            "title": "Maxattempts",
+            "description": "当前重试周期允许的最大尝试次数。"
           },
           "nextAttemptAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Nextattemptat"
+            "title": "Nextattemptat",
+            "description": "下一次计划投递时间（UTC）。"
           },
           "lastAttemptAt": {
             "anyOf": [
@@ -283,7 +314,8 @@
                 "type": "null"
               }
             ],
-            "title": "Lastattemptat"
+            "title": "Lastattemptat",
+            "description": "最近一次实际投递时间（UTC）；尚未尝试时为 null。"
           },
           "lastHttpStatus": {
             "anyOf": [
@@ -294,7 +326,8 @@
                 "type": "null"
               }
             ],
-            "title": "Lasthttpstatus"
+            "title": "Lasthttpstatus",
+            "description": "最近一次收到的 HTTP 状态码；未收到 HTTP 响应时为 null。"
           },
           "lastErrorType": {
             "anyOf": [
@@ -305,7 +338,8 @@
                 "type": "null"
               }
             ],
-            "title": "Lasterrortype"
+            "title": "Lasterrortype",
+            "description": "最近一次投递失败类型；无失败记录时为 null。"
           },
           "lastError": {
             "anyOf": [
@@ -316,7 +350,8 @@
                 "type": "null"
               }
             ],
-            "title": "Lasterror"
+            "title": "Lasterror",
+            "description": "最近一次投递失败摘要；无失败记录时为 null。"
           },
           "deliveredAt": {
             "anyOf": [
@@ -328,7 +363,8 @@
                 "type": "null"
               }
             ],
-            "title": "Deliveredat"
+            "title": "Deliveredat",
+            "description": "合作方成功确认回调的时间（UTC）；未成功时为 null。"
           },
           "deadAt": {
             "anyOf": [
@@ -340,21 +376,25 @@
                 "type": "null"
               }
             ],
-            "title": "Deadat"
+            "title": "Deadat",
+            "description": "投递进入死信的时间（UTC）；未进入死信时为 null。"
           },
           "manualReplayCount": {
             "type": "integer",
-            "title": "Manualreplaycount"
+            "title": "Manualreplaycount",
+            "description": "运维人工重放次数。"
           },
           "createdAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Createdat"
+            "title": "Createdat",
+            "description": "投递记录创建时间（UTC）。"
           },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Updatedat"
+            "title": "Updatedat",
+            "description": "投递记录最近更新时间（UTC）。"
           }
         },
         "additionalProperties": false,
@@ -392,41 +432,48 @@
             "type": "string",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Eventid"
+            "title": "Eventid",
+            "description": "合作方生成的事件唯一编号；用于事件幂等，已使用后不得复用于其他内容。"
           },
           "eventType": {
             "type": "string",
             "const": "CANCELLED",
-            "title": "Eventtype"
+            "title": "Eventtype",
+            "description": "固定为 CANCELLED，表示取消指定达人合作任务。"
           },
           "externalActivityId": {
             "type": "string",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Externalactivityid"
+            "title": "Externalactivityid",
+            "description": "合作方活动编号；用于把同一活动下的达人任务归组，不是 onlineMINI 内部 ID。"
           },
           "cooperationId": {
             "type": "string",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Cooperationid"
+            "title": "Cooperationid",
+            "description": "待取消任务的合作方合作单编号。"
           },
           "kolId": {
             "type": "string",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Kolid"
+            "title": "Kolid",
+            "description": "待取消任务的合作方达人编号。"
           },
           "cancelledAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Cancelledat"
+            "title": "Cancelledat",
+            "description": "合作方记录的取消时刻，必须带 UTC 偏移。"
           },
           "reason": {
             "type": "string",
             "maxLength": 1000,
             "minLength": 1,
-            "title": "Reason"
+            "title": "Reason",
+            "description": "取消原因；用于审计，不可为空。"
           }
         },
         "additionalProperties": false,
@@ -448,70 +495,82 @@
             "type": "string",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Eventid"
+            "title": "Eventid",
+            "description": "合作方生成的事件唯一编号；用于事件幂等，已使用后不得复用于其他内容。"
           },
           "eventType": {
             "type": "string",
             "const": "CLAIMED",
-            "title": "Eventtype"
+            "title": "Eventtype",
+            "description": "固定为 CLAIMED，表示达人领取合作任务。"
           },
           "externalActivityId": {
             "type": "string",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Externalactivityid"
+            "title": "Externalactivityid",
+            "description": "合作方活动编号；用于把同一活动下的达人任务归组，不是 onlineMINI 内部 ID。"
           },
           "cooperationId": {
             "type": "string",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Cooperationid"
+            "title": "Cooperationid",
+            "description": "合作方合作单编号；与 appId、kolId 共同组成任务唯一业务键。"
           },
           "kolId": {
             "type": "string",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Kolid"
+            "title": "Kolid",
+            "description": "合作方内部达人编号；仅用于关联和对账，不用于查询蝉妈妈。"
           },
           "douyinAccount": {
             "type": "string",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Douyinaccount"
+            "title": "Douyinaccount",
+            "description": "达人抖音号；onlineMINI 使用该值在蝉妈妈中严格搜索达人。"
           },
           "goodsId": {
             "type": "string",
             "maxLength": 64,
             "minLength": 1,
             "pattern": "^[0-9]+$",
-            "title": "Goodsid"
+            "title": "Goodsid",
+            "description": "目标商品的抖音原始 product_id；必须以数字字符串传输并精确匹配。"
           },
           "verificationStartDate": {
             "type": "string",
             "format": "date",
-            "title": "Verificationstartdate"
+            "title": "Verificationstartdate",
+            "description": "验证开始自然日（含当日），格式 YYYY-MM-DD，按 Asia/Shanghai 解释。"
           },
           "verificationEndDate": {
             "type": "string",
             "format": "date",
-            "title": "Verificationenddate"
+            "title": "Verificationenddate",
+            "description": "验证结束自然日（含当日），格式 YYYY-MM-DD，按 Asia/Shanghai 解释。"
           },
           "timezone": {
             "type": "string",
             "const": "Asia/Shanghai",
             "title": "Timezone",
+            "description": "验证窗口时区；当前固定为 Asia/Shanghai。",
             "default": "Asia/Shanghai"
           },
           "claimedAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Claimedat"
+            "title": "Claimedat",
+            "description": "合作方记录的领取时刻，必须带 UTC 偏移；仅用于审计，不替代日期窗口。"
           },
           "callbackUrl": {
             "type": "string",
             "maxLength": 2048,
             "minLength": 1,
-            "title": "Callbackurl"
+            "title": "Callbackurl",
+            "description": "接收终态结果的 HTTPS 地址；主机必须在组件回调白名单中。"
           },
           "listenDurationDays": {
             "anyOf": [
@@ -524,7 +583,8 @@
                 "type": "null"
               }
             ],
-            "title": "Listendurationdays"
+            "title": "Listendurationdays",
+            "description": "旧协议兼容字段；组件接收但不用于计算验证窗口或结算。"
           }
         },
         "additionalProperties": false,
@@ -548,44 +608,54 @@
         "properties": {
           "eventId": {
             "type": "string",
-            "title": "Eventid"
+            "title": "Eventid",
+            "description": "onlineMINI 生成的结果事件唯一编号，用于回调幂等。"
           },
           "eventType": {
-            "$ref": "#/components/schemas/ExternalResultEventType"
+            "$ref": "#/components/schemas/ExternalResultEventType",
+            "description": "结果事件类型：首次终态为 RESULT_FINALIZED，更正为 RESULT_CORRECTED。"
           },
           "resultVersion": {
             "type": "integer",
             "minimum": 1.0,
-            "title": "Resultversion"
+            "title": "Resultversion",
+            "description": "同一任务严格递增的结果版本；合作方只应应用收到的最高版本。"
           },
           "externalActivityId": {
             "type": "string",
-            "title": "Externalactivityid"
+            "title": "Externalactivityid",
+            "description": "合作方活动编号。"
           },
           "cooperationId": {
             "type": "string",
-            "title": "Cooperationid"
+            "title": "Cooperationid",
+            "description": "合作方合作单编号。"
           },
           "kolId": {
             "type": "string",
-            "title": "Kolid"
+            "title": "Kolid",
+            "description": "合作方内部达人编号。"
           },
           "goodsId": {
             "type": "string",
-            "title": "Goodsid"
+            "title": "Goodsid",
+            "description": "本次结论对应的目标 product_id 字符串。"
           },
           "result": {
-            "$ref": "#/components/schemas/ExternalResult"
+            "$ref": "#/components/schemas/ExternalResult",
+            "description": "终态结论：COMPLETED、NOT_COMPLETED、UNRESOLVED 或 CANCELLED。"
           },
           "verificationStartDate": {
             "type": "string",
             "format": "date",
-            "title": "Verificationstartdate"
+            "title": "Verificationstartdate",
+            "description": "本次结算的验证开始自然日（含）。"
           },
           "verificationEndDate": {
             "type": "string",
             "format": "date",
-            "title": "Verificationenddate"
+            "title": "Verificationenddate",
+            "description": "本次结算的验证结束自然日（含）。"
           },
           "evidenceDate": {
             "anyOf": [
@@ -597,36 +667,44 @@
                 "type": "null"
               }
             ],
-            "title": "Evidencedate"
+            "title": "Evidencedate",
+            "description": "证据可精确归属的自然日；只能定位到查询窗口时为 null，不得推测。"
           },
           "verifiedAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Verifiedat"
+            "title": "Verifiedat",
+            "description": "onlineMINI 生成本版本结论的 UTC 时间。"
           },
           "evidenceSource": {
             "type": "string",
-            "title": "Evidencesource"
+            "title": "Evidencesource",
+            "description": "证据来源标识；当前自动验证为 CHANMAMA_DAILY_PRODUCTS。"
           },
           "dataQuality": {
-            "$ref": "#/components/schemas/DataQuality"
+            "$ref": "#/components/schemas/DataQuality",
+            "description": "证据质量：GOOD 表示完整可靠，DEGRADED 表示存在数据质量警告。"
           },
           "reasonCode": {
             "type": "string",
-            "title": "Reasoncode"
+            "title": "Reasoncode",
+            "description": "机器可读的结论原因码，例如 PRODUCT_ID_MATCHED。"
           },
           "id": {
             "type": "string",
-            "title": "Id"
+            "title": "Id",
+            "description": "onlineMINI 内部结果记录 UUID。"
           },
           "cooperationTaskId": {
             "type": "string",
-            "title": "Cooperationtaskid"
+            "title": "Cooperationtaskid",
+            "description": "该结果所属的 onlineMINI 内部任务 UUID。"
           },
           "createdAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Createdat"
+            "title": "Createdat",
+            "description": "结果记录创建时间（UTC）。"
           }
         },
         "additionalProperties": false,
@@ -667,7 +745,12 @@
       "ExternalCooperationStatusResponse": {
         "properties": {
           "task": {
-            "$ref": "#/components/schemas/ExternalCooperationTaskView"
+            "$ref": "#/components/schemas/ExternalCooperationTaskView",
+            "description": "合作任务当前状态和业务标识。"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ExternalVerificationProgressView",
+            "description": "当前验证进度快照；仅用于解释轮询阶段和覆盖度，不是业务终态。"
           },
           "result": {
             "anyOf": [
@@ -677,7 +760,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "最新终态结果；任务仍在验证且尚无终态时为 null。"
           },
           "delivery": {
             "anyOf": [
@@ -687,13 +771,15 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "最新结果的回调投递状态；result 为 null 时必为 null。"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "task"
+          "task",
+          "progress"
         ],
         "title": "ExternalCooperationStatusResponse"
       },
@@ -701,61 +787,75 @@
         "properties": {
           "id": {
             "type": "string",
-            "title": "Id"
+            "title": "Id",
+            "description": "onlineMINI 内部合作任务 UUID。"
           },
           "appId": {
             "type": "string",
-            "title": "Appid"
+            "title": "Appid",
+            "description": "通过 HMAC 鉴权识别的合作方应用 ID。"
           },
           "externalActivityId": {
             "type": "string",
-            "title": "Externalactivityid"
+            "title": "Externalactivityid",
+            "description": "合作方活动编号。"
           },
           "cooperationId": {
             "type": "string",
-            "title": "Cooperationid"
+            "title": "Cooperationid",
+            "description": "合作方合作单编号。"
           },
           "kolId": {
             "type": "string",
-            "title": "Kolid"
+            "title": "Kolid",
+            "description": "合作方内部达人编号。"
           },
           "douyinAccount": {
             "type": "string",
-            "title": "Douyinaccount"
+            "title": "Douyinaccount",
+            "description": "用于蝉妈妈查询的达人抖音号。"
           },
           "goodsId": {
             "type": "string",
-            "title": "Goodsid"
+            "title": "Goodsid",
+            "description": "待精确匹配的抖音原始 product_id 字符串。"
           },
           "verificationStartDate": {
             "type": "string",
             "format": "date",
-            "title": "Verificationstartdate"
+            "title": "Verificationstartdate",
+            "description": "验证开始自然日（含当日）。"
           },
           "verificationEndDate": {
             "type": "string",
             "format": "date",
-            "title": "Verificationenddate"
+            "title": "Verificationenddate",
+            "description": "验证结束自然日（含当日）。"
           },
           "timezone": {
             "type": "string",
-            "title": "Timezone"
+            "title": "Timezone",
+            "description": "验证日期窗口时区；当前为 Asia/Shanghai。"
           },
           "claimedAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Claimedat"
+            "title": "Claimedat",
+            "description": "合作方提交的领取时刻；响应统一序列化为 UTC ISO 8601。"
           },
           "status": {
-            "$ref": "#/components/schemas/ExternalCooperationStatus"
+            "$ref": "#/components/schemas/ExternalCooperationStatus",
+            "description": "任务状态：RECEIVED、VERIFYING、COMPLETED、NOT_COMPLETED、UNRESOLVED 或 CANCELLED。VERIFYING 表示仍在轮询或等待可查询数据。"
           },
           "currentResultVersion": {
             "type": "integer",
-            "title": "Currentresultversion"
+            "title": "Currentresultversion",
+            "description": "当前终态结果版本；0 表示尚未产生终态，正整数表示已有结果。"
           },
           "activityId": {
             "type": "string",
-            "title": "Activityid"
+            "title": "Activityid",
+            "description": "onlineMINI 内部活动 UUID。"
           },
           "activityMemberId": {
             "anyOf": [
@@ -766,7 +866,8 @@
                 "type": "null"
               }
             ],
-            "title": "Activitymemberid"
+            "title": "Activitymemberid",
+            "description": "onlineMINI 内部活动成员 UUID；尚未建立成员关系时为 null。"
           },
           "cancelledAt": {
             "anyOf": [
@@ -778,7 +879,8 @@
                 "type": "null"
               }
             ],
-            "title": "Cancelledat"
+            "title": "Cancelledat",
+            "description": "任务取消时间（UTC）；未取消时为 null。"
           },
           "cancellationReason": {
             "anyOf": [
@@ -789,7 +891,8 @@
                 "type": "null"
               }
             ],
-            "title": "Cancellationreason"
+            "title": "Cancellationreason",
+            "description": "任务取消原因；未取消时为 null。"
           },
           "lastResultAt": {
             "anyOf": [
@@ -801,17 +904,20 @@
                 "type": "null"
               }
             ],
-            "title": "Lastresultat"
+            "title": "Lastresultat",
+            "description": "最近一次终态或更正结果生成时间（UTC）；尚无结果时为 null。"
           },
           "createdAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Createdat"
+            "title": "Createdat",
+            "description": "任务创建时间（UTC）。"
           },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Updatedat"
+            "title": "Updatedat",
+            "description": "任务最近更新时间（UTC）。"
           }
         },
         "additionalProperties": false,
@@ -840,17 +946,21 @@
         "properties": {
           "receiptId": {
             "type": "string",
-            "title": "Receiptid"
+            "title": "Receiptid",
+            "description": "onlineMINI 生成的入站事件回执 UUID。"
           },
           "eventId": {
             "type": "string",
-            "title": "Eventid"
+            "title": "Eventid",
+            "description": "原样返回合作方提交的事件唯一编号。"
           },
           "eventType": {
-            "$ref": "#/components/schemas/ExternalInboundEventType"
+            "$ref": "#/components/schemas/ExternalInboundEventType",
+            "description": "本次已接收的入站事件类型。"
           },
           "status": {
-            "$ref": "#/components/schemas/ExternalInboundEventStatus"
+            "$ref": "#/components/schemas/ExternalInboundEventStatus",
+            "description": "事件应用状态；APPLIED 仅表示已可靠落库和应用，不表示履约验证完成。"
           },
           "cooperationTaskId": {
             "anyOf": [
@@ -861,12 +971,14 @@
                 "type": "null"
               }
             ],
-            "title": "Cooperationtaskid"
+            "title": "Cooperationtaskid",
+            "description": "关联的 onlineMINI 内部任务 UUID；事件未能关联任务时为 null。"
           },
           "acceptedAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Acceptedat"
+            "title": "Acceptedat",
+            "description": "onlineMINI 接收并持久化事件的 UTC 时间（ISO 8601）。"
           }
         },
         "additionalProperties": false,
@@ -916,40 +1028,216 @@
         ],
         "title": "ExternalResultEventType"
       },
+      "ExternalVerificationProgressView": {
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "WAITING_FOR_COMPLETE_DAY",
+              "READY_TO_SCAN",
+              "QUEUED",
+              "SCANNING",
+              "WAITING_NEXT_POLL",
+              "TERMINAL"
+            ],
+            "title": "Phase",
+            "description": "当前验证阶段：等待完整自然日、可扫描、已排队、扫描中、等待下次日轮询或已终态。"
+          },
+          "beijingToday": {
+            "type": "string",
+            "format": "date",
+            "title": "Beijingtoday",
+            "description": "生成响应时的北京时间自然日。"
+          },
+          "queryableThroughDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queryablethroughdate",
+            "description": "蝉妈妈当前可查询到的最近完整自然日；尚无完整自然日可查时为 null。"
+          },
+          "nextPollAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextpollat",
+            "description": "下一次计划日轮询时间（UTC）；已终态或已有扫描在执行时可为 null。"
+          },
+          "finalPollAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Finalpollat",
+            "description": "验证结束日次日的最终计划轮询时间（UTC，对应北京时间 09:00）。"
+          },
+          "scanCount": {
+            "type": "integer",
+            "title": "Scancount",
+            "description": "该任务累计关联的扫描次数，包含未完成扫描。"
+          },
+          "completeScanCount": {
+            "type": "integer",
+            "title": "Completescancount",
+            "description": "该任务累计关联的完整成功扫描次数。"
+          },
+          "lastScanStatus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryScanStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "最近一次扫描状态；尚未创建扫描时为 null。"
+          },
+          "lastScanQueryStartDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanquerystartdate",
+            "description": "最近一次扫描查询窗口的开始自然日；尚无扫描时为 null。"
+          },
+          "lastScanQueryEndDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanqueryenddate",
+            "description": "最近一次扫描查询窗口的结束自然日；尚无扫描时为 null。"
+          },
+          "lastScanStartedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanstartedat",
+            "description": "最近一次扫描开始时间（UTC）；尚未开始时为 null。"
+          },
+          "lastScanFinishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanfinishedat",
+            "description": "最近一次扫描完成时间（UTC）；尚未完成时为 null。"
+          },
+          "coveredStartDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coveredstartdate",
+            "description": "累计连续完整覆盖区间的开始自然日；尚无完整覆盖时为 null。"
+          },
+          "coveredEndDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coveredenddate",
+            "description": "累计连续完整覆盖区间的结束自然日；尚无完整覆盖时为 null。"
+          },
+          "coverageComplete": {
+            "type": "boolean",
+            "title": "Coveragecomplete",
+            "description": "累计完整扫描是否已连续覆盖整个验证日期范围。"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "phase",
+          "beijingToday",
+          "finalPollAt",
+          "scanCount",
+          "completeScanCount",
+          "coverageComplete"
+        ],
+        "title": "ExternalVerificationProgressView"
+      },
       "ExternalWindowExtendedEvent": {
         "properties": {
           "eventId": {
             "type": "string",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Eventid"
+            "title": "Eventid",
+            "description": "合作方生成的事件唯一编号；用于事件幂等，已使用后不得复用于其他内容。"
           },
           "eventType": {
             "type": "string",
             "const": "WINDOW_EXTENDED",
-            "title": "Eventtype"
+            "title": "Eventtype",
+            "description": "固定为 WINDOW_EXTENDED，表示延长同一活动的验证结束日期。"
           },
           "externalActivityId": {
             "type": "string",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Externalactivityid"
+            "title": "Externalactivityid",
+            "description": "合作方活动编号；用于把同一活动下的达人任务归组，不是 onlineMINI 内部 ID。"
           },
           "verificationEndDate": {
             "type": "string",
             "format": "date",
-            "title": "Verificationenddate"
+            "title": "Verificationenddate",
+            "description": "新的验证结束自然日（含当日）；只能晚于当前结束日期。"
           },
           "extendedAt": {
             "type": "string",
             "format": "date-time",
-            "title": "Extendedat"
+            "title": "Extendedat",
+            "description": "合作方记录的延期操作时刻，必须带 UTC 偏移。"
           },
           "reason": {
             "type": "string",
             "maxLength": 1000,
             "minLength": 1,
-            "title": "Reason"
+            "title": "Reason",
+            "description": "延期原因；用于审计，不可为空。"
           }
         },
         "additionalProperties": false,
@@ -976,6 +1264,19 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HistoryScanStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "RUNNING",
+          "RETRY",
+          "SUCCEEDED",
+          "PARTIAL",
+          "FAILED",
+          "CANCELLED"
+        ],
+        "title": "HistoryScanStatus"
       },
       "ValidationError": {
         "properties": {

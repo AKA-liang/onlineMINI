@@ -1,0 +1,31 @@
+services:
+  postgres:
+    logging: &json-logging
+      driver: json-file
+      options:
+        max-size: ${DOCKER_LOG_MAX_SIZE:-20m}
+        max-file: ${DOCKER_LOG_MAX_FILES:-5}
+
+  redis:
+    logging: *json-logging
+
+  migrate:
+    logging: *json-logging
+
+  public-api:
+    init: true
+    logging: *json-logging
+
+  ops-api:
+    init: true
+    logging: *json-logging
+
+  worker:
+    init: true
+    stop_grace_period: 60s
+    logging: *json-logging
+
+  scheduler:
+    init: true
+    stop_grace_period: 30s
+    logging: *json-logging

@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import UTC, datetime, time, timedelta
-from typing import cast
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Literal, cast
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, or_, select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,8 +16,7 @@ from app.enums import (
     ExternalCooperationStatus,
     ExternalInboundEventStatus,
     ExternalInboundEventType,
-    HistoryConsumerStatus,
-    HistoryScanScope,
+    HistoryScanStatus,
     MemberStatus,
 )
 from app.models import (
@@ -41,6 +40,7 @@ from app.schemas.external import (
     ExternalClaimedEvent,
     ExternalCooperationEvent,
     ExternalEventReceipt,
+    ExternalVerificationProgressView,
     ExternalWindowExtendedEvent,
 )
 from app.services.activities import (
@@ -58,7 +58,14 @@ from app.services.external_security import (
     ExternalHmacContext,
     parse_callback_url,
 )
-from app.services.history import request_activity_history_scans
+from app.services.history import (
+    daily_final_poll_at,
+    daily_poll_at,
+    daily_poll_ready,
+    daily_query_window,
+    member_history_coverage,
+    request_activity_history_scans,
+)
 from app.services.idempotency import payload_hash
 from app.services.normalization import normalize_douyin_id, normalize_product_id
 
@@ -372,9 +379,10 @@ async def _claim_event(
         member.status_reason = "LATE_CLAIM_AFTER_SETTLEMENT_DEADLINE"
         member.version += 1
         await materialize_external_result(session, member.id)
-    elif activity.end_at < now:
-        # A late-but-still-settleable claim should not wait for the next hourly
-        # scheduler tick. Queue its shared natural-day scan in this transaction.
+    else:
+        # A CLAIMED event immediately checks any historical complete days that
+        # Chanmama can currently expose. If the window starts today there is no
+        # queryable data yet, so this is a harmless no-op until tomorrow's poll.
         await request_activity_history_scans(
             session,
             activity.id,
@@ -473,31 +481,9 @@ async def _window_extended_event(
     )
     mapping.verification_end_date = event.verification_end_date
     mapping.version += 1
-    old_consumers = list(
-        await session.scalars(
-            select(HistoryScanConsumer)
-            .join(
-                HistoryProductScan,
-                HistoryProductScan.id == HistoryScanConsumer.scan_id,
-            )
-            .where(
-                HistoryScanConsumer.activity_id == mapping.activity_id,
-                HistoryProductScan.scope == HistoryScanScope.ACTIVITY_DATES,
-                or_(
-                    HistoryProductScan.query_start_date
-                    != mapping.verification_start_date,
-                    HistoryProductScan.query_end_date
-                    != event.verification_end_date,
-                ),
-            )
-            .with_for_update()
-        )
-    )
-    superseded_at = now_utc()
-    for consumer in old_consumers:
-        consumer.status = HistoryConsumerStatus.CANCELLED
-        consumer.reason = "SUPERSEDED_BY_WINDOW_EXTENSION"
-        consumer.evaluated_at = superseded_at
+    # Previous rolling scans remain valid evidence for their covered dates.
+    # Extending the end date only adds future dates to the required cumulative
+    # coverage; it must never discard already collected complete intervals.
     for task in tasks:
         task.verification_end_date = event.verification_end_date
         task.window_extended_at = event.extended_at
@@ -598,3 +584,114 @@ async def get_external_task_status(
             )
         )
     return task, mapping, result, delivery
+
+
+async def get_external_verification_progress(
+    session: AsyncSession,
+    *,
+    task: ExternalCooperationTask,
+    mapping: ExternalActivityMapping,
+) -> ExternalVerificationProgressView:
+    """Build an explainable, read-only snapshot of the daily polling chain."""
+
+    activity = await session.get(Activity, mapping.activity_id)
+    if activity is None:  # pragma: no cover - database invariant
+        raise RuntimeError("mapped activity disappeared")
+    now = now_utc()
+    today = now.astimezone(BEIJING).date()
+    window = daily_query_window(activity, poll_date=today)
+    scans = list(
+        await session.scalars(
+            select(HistoryProductScan)
+            .join(
+                HistoryScanConsumer,
+                HistoryScanConsumer.scan_id == HistoryProductScan.id,
+            )
+            .where(HistoryScanConsumer.activity_member_id == task.activity_member_id)
+            .order_by(HistoryProductScan.created_at.desc(), HistoryProductScan.id.desc())
+        )
+    )
+    coverage = (
+        await member_history_coverage(session, task.activity_member_id, activity)
+        if task.activity_member_id is not None
+        else None
+    )
+    latest = scans[0] if scans else None
+    current_scan = next(
+        (
+            scan
+            for scan in scans
+            if window is not None
+            and scan.query_start_date == window[0]
+            and scan.query_end_date == window[1]
+        ),
+        None,
+    )
+    terminal = task.status in {
+        ExternalCooperationStatus.COMPLETED,
+        ExternalCooperationStatus.NOT_COMPLETED,
+        ExternalCooperationStatus.UNRESOLVED,
+        ExternalCooperationStatus.CANCELLED,
+    }
+    phase: Literal[
+        "WAITING_FOR_COMPLETE_DAY",
+        "READY_TO_SCAN",
+        "QUEUED",
+        "SCANNING",
+        "WAITING_NEXT_POLL",
+        "TERMINAL",
+    ]
+    next_poll_at: datetime | None
+    if terminal:
+        phase = "TERMINAL"
+        next_poll_at = None
+    elif window is None:
+        phase = "WAITING_FOR_COMPLETE_DAY"
+        first_queryable_day = max(
+            today + timedelta(days=1),
+            task.verification_start_date + timedelta(days=1),
+        )
+        next_poll_at = daily_poll_at(first_queryable_day)
+    elif current_scan is None:
+        phase = "READY_TO_SCAN" if daily_poll_ready(now) else "WAITING_NEXT_POLL"
+        next_poll_at = daily_poll_at(today)
+    elif current_scan.status in {HistoryScanStatus.PENDING, HistoryScanStatus.RETRY}:
+        phase = "QUEUED"
+        next_poll_at = None
+    elif current_scan.status == HistoryScanStatus.RUNNING:
+        phase = "SCANNING"
+        next_poll_at = None
+    else:
+        phase = "WAITING_NEXT_POLL"
+        next_poll_at = daily_poll_at(today + timedelta(days=1))
+
+    queryable_candidate = min(
+        task.verification_end_date,
+        today - timedelta(days=1),
+    )
+    queryable_through: date | None = (
+        queryable_candidate
+        if queryable_candidate >= task.verification_start_date
+        else None
+    )
+    return ExternalVerificationProgressView(
+        phase=phase,
+        beijing_today=today,
+        queryable_through_date=queryable_through,
+        next_poll_at=next_poll_at,
+        final_poll_at=daily_final_poll_at(activity),
+        scan_count=len(scans),
+        complete_scan_count=sum(
+            1
+            for scan in scans
+            if scan.status == HistoryScanStatus.SUCCEEDED and scan.is_complete
+        ),
+        last_scan_status=latest.status if latest is not None else None,
+        last_scan_query_start_date=(latest.query_start_date if latest is not None else None),
+        last_scan_query_end_date=(latest.query_end_date if latest is not None else None),
+        last_scan_started_at=latest.started_at if latest is not None else None,
+        last_scan_finished_at=latest.finished_at if latest is not None else None,
+        covered_start_date=(coverage.covered_start_date if coverage is not None else None),
+        covered_end_date=(coverage.covered_end_date if coverage is not None else None),
+        coverage_complete=coverage.is_complete if coverage is not None else False,
+    )

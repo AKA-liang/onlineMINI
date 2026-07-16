@@ -68,14 +68,12 @@ class Settings(BaseSettings):
     chanmama_history_max_pages: int = Field(default=100, ge=1, le=1000)
     chanmama_history_scan_max_attempts: int = Field(default=5, ge=1, le=20)
     chanmama_history_retry_base_seconds: int = Field(default=60, ge=10, le=3600)
-    chanmama_history_lookback_hours: int = Field(default=72, ge=1, le=720)
     chanmama_history_lease_seconds: int = Field(default=180, ge=60, le=3600)
     chanmama_history_lease_recovery_interval_seconds: int = Field(default=30, ge=10, le=300)
 
-    daily_history_initial_delay_minutes: int = Field(default=60, ge=0, le=2880)
     daily_history_refresh_interval_minutes: int = Field(default=60, ge=5, le=1440)
-    daily_history_no_match_confirmations: int = Field(default=2, ge=1, le=10)
-    daily_history_negative_delay_hours: int = Field(default=24, ge=1, le=720)
+    daily_history_poll_hour_beijing: int = Field(default=9, ge=0, le=23)
+    daily_history_poll_minute_beijing: int = Field(default=0, ge=0, le=59)
     daily_history_settlement_deadline_hours: int = Field(default=48, ge=1, le=720)
 
     external_cooperation_enabled: bool = False
@@ -187,10 +185,6 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL must use postgresql+asyncpg")
         self._validate_chanmama_accounts()
         _ = self.external_callback_retry_schedule
-        if self.daily_history_negative_delay_hours >= self.daily_history_settlement_deadline_hours:
-            raise ValueError(
-                "DAILY_HISTORY_NEGATIVE_DELAY_HOURS must be lower than the settlement deadline"
-            )
         if self.external_cooperation_enabled:
             current = self.external_cooperation_app_secret.get_secret_value()
             previous = self.external_cooperation_previous_app_secret.get_secret_value()
