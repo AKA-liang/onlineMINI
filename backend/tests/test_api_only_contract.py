@@ -87,6 +87,34 @@ def test_callback_retry_schedule_matches_partner_contract() -> None:
     )
 
 
+def test_production_rejects_http_callback_compatibility_mode() -> None:
+    with pytest.raises(ValueError, match="EXTERNAL_CALLBACK_ALLOW_HTTP is forbidden"):
+        Settings(
+            _env_file=None,
+            environment="production",
+            public_api_base_url="https://api.example.test",
+            ops_api_base_url="https://ops.example.test",
+            database_url=SecretStr(
+                "postgresql+asyncpg://service:strong-password@postgres:5432/onlinemini"
+            ),
+            external_callback_allow_http=True,
+        )
+
+
+def test_prod_alias_cannot_bypass_http_callback_production_guard() -> None:
+    with pytest.raises(ValueError, match="EXTERNAL_CALLBACK_ALLOW_HTTP is forbidden"):
+        Settings(
+            _env_file=None,
+            environment=" prod ",
+            public_api_base_url="https://api.example.test",
+            ops_api_base_url="https://ops.example.test",
+            database_url=SecretStr(
+                "postgresql+asyncpg://service:strong-password@postgres:5432/onlinemini"
+            ),
+            external_callback_allow_http=True,
+        )
+
+
 class _CallbackAttemptSession:
     def __init__(self, delivery: SimpleNamespace, attempt: SimpleNamespace) -> None:
         self.delivery = delivery

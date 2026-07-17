@@ -570,7 +570,7 @@
             "maxLength": 2048,
             "minLength": 1,
             "title": "Callbackurl",
-            "description": "接收终态结果的 HTTPS 地址；主机必须在组件回调白名单中。"
+            "description": "接收终态结果的回调地址；默认要求 HTTPS。非生产测试环境可在显式启用后使用白名单内的 HTTP 主机和端口。"
           },
           "listenDurationDays": {
             "anyOf": [

@@ -230,9 +230,11 @@ async def _claim_event(
     context: ExternalHmacContext,
 ) -> tuple[ExternalActivityMapping, ExternalCooperationTask]:
     try:
+        settings = get_settings()
         parse_callback_url(
             event.callback_url,
-            allowed_hosts=get_settings().external_callback_host_allowlist,
+            allowed_hosts=settings.external_callback_host_allowlist,
+            allow_http=settings.external_callback_allow_http,
         )
         display, _normalized = normalize_douyin_id(event.douyin_account)
         goods_id = normalize_product_id(event.goods_id)

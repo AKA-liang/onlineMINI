@@ -4,7 +4,7 @@ import json
 from functools import lru_cache
 from typing import Any
 
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     external_hmac_max_skew_seconds: int = Field(default=300, ge=30, le=900)
     external_hmac_nonce_ttl_seconds: int = Field(default=600, ge=300, le=3600)
     external_callback_allowed_hosts: str = ""
+    # Plain HTTP is an explicit non-production compatibility escape hatch. It
+    # remains constrained by the callback host/port allowlist and SSRF checks.
+    external_callback_allow_http: bool = False
     external_callback_timeout_seconds: int = Field(default=15, ge=1, le=120)
     external_callback_lease_seconds: int = Field(default=120, ge=30, le=900)
     external_callback_retry_schedule_seconds: str = "30,120,600,1800,7200,21600,86400"
@@ -92,6 +95,18 @@ class Settings(BaseSettings):
     bootstrap_ops_credential_name: str = "liangtao-ops"
     bootstrap_ops_credential_secret: SecretStr = SecretStr("")
     bootstrap_ops_credential_scopes: str = "*"
+
+    @field_validator("environment", mode="before")
+    @classmethod
+    def normalize_environment(cls, value: object) -> str:
+        normalized = str(value).strip().casefold()
+        aliases = {"dev": "development", "prod": "production"}
+        normalized = aliases.get(normalized, normalized)
+        if normalized not in {"development", "test", "staging", "production"}:
+            raise ValueError(
+                "APP_ENV must be development, test, staging, or production"
+            )
+        return normalized
 
     @property
     def external_callback_host_allowlist(self) -> frozenset[str]:
@@ -199,13 +214,15 @@ class Settings(BaseSettings):
                 )
             if not self.external_callback_host_allowlist:
                 raise ValueError("EXTERNAL_CALLBACK_ALLOWED_HOSTS is required")
-        if self.environment.casefold() == "production":
+        if self.environment == "production":
             if "onlinemini:onlinemini@" in self.database_url.get_secret_value().casefold():
                 raise ValueError("default database credentials are forbidden in production")
             if not self.public_api_base_url.startswith("https://"):
                 raise ValueError("PUBLIC_API_BASE_URL must use HTTPS in production")
             if not self.ops_api_base_url.startswith("https://"):
                 raise ValueError("OPS_API_BASE_URL must use HTTPS in production")
+            if self.external_callback_allow_http:
+                raise ValueError("EXTERNAL_CALLBACK_ALLOW_HTTP is forbidden in production")
         return self
 
 

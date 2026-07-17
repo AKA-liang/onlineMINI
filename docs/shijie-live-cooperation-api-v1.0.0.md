@@ -9,7 +9,7 @@ onlineMINI 是独立的蝉妈妈日级商品履约组件。合作方提供活动
 - 合作方按 `eventId + resultVersion` 幂等接收回调，只应用最高版本。
 - `UNRESOLVED` 必须进入人工复核，不能自动当作未履约。
 
-测试、预发和生产地址均由部署项 `PUBLIC_API_BASE_URL` 配置，联调和上线前分别提供；生产仅允许 HTTPS。公网只提供：
+测试、预发和生产地址均由部署项 `PUBLIC_API_BASE_URL` 配置，联调和上线前分别提供；受控开发/测试环境可临时使用 HTTP，生产仅允许 HTTPS。公网只提供：
 
 - `POST /api/v1/external/live-cooperations/events`
 - `GET /api/v1/external/live-cooperations/{cooperationId}/kols/{kolId}`
@@ -64,7 +64,7 @@ signature = 31fdc5c22559f01478ba15bc291b7f8b857348a22418ddce5a18f5e25a030d49
 - `goodsId` 必须是抖音原始 `product_id`；`douyinAccount` 是查询身份，`kolId` 只是合作方内部标识。
 - `listenDurationDays` 仅兼容接收，不参与结算或不可变业务哈希。
 - 结束后 48 小时内领取会立即扫描；超过 48 小时仍可靠接收，但终态为 `UNRESOLVED`。
-- `callbackUrl` 必须使用预先加入白名单的 HTTPS 主机。
+- `callbackUrl` 默认使用预先加入白名单的 HTTPS 地址。测试环境如需 HTTP，组件管理方必须显式开启兼容开关并将非默认端口按 `host:port` 精确加入白名单；生产环境不接受 HTTP。
 
 可靠接收返回 `202 Accepted` 和内部 `receiptId`。相同 `eventId`、相同内容重放返回 `200`，并携带 `Idempotent-Replay: true`。
 
@@ -264,11 +264,11 @@ GET /api/v1/external/live-cooperations/{cooperationId}/kols/{kolId}
 
 | HTTP | 含义 |
 |---|---|
-| `400` | URL、字段值或业务操作非法 |
+| `400` | URL 不符合当前环境的 HTTPS/HTTP 开关或精确白名单策略，或字段值/业务操作非法 |
 | `401` | App ID、时间戳、nonce 格式或签名无效 |
 | `404` | 活动或合作任务不存在 |
 | `409` | nonce 重放、eventId 冲突或不可变数据冲突 |
-| `422` | JSON 类型或请求结构不符合协议；该阶段不消费 nonce |
+| `422` | JSON 类型、请求结构或 `callbackUrl` 的 HTTP(S) 基本格式不符合协议；该阶段不消费 nonce |
 | `503` | 外部合作集成尚未启用 |
 
 双方上线前必须重新确认：接受北京时间自然日语义；所有 ID 使用字符串；`goodsId` 是原始 `product_id`；回调域名已加入白名单；回调按版本幂等；`UNRESOLVED` 不自动判失败；旧文档中曾出现的共享密钥已经轮换。

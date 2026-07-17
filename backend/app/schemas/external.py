@@ -102,7 +102,10 @@ class ExternalClaimedEvent(ExternalEventBase):
         description="合作方记录的领取时刻，必须带 UTC 偏移；仅用于审计，不替代日期窗口。"
     )
     callback_url: ExternalCallbackUrl = Field(
-        description="接收终态结果的 HTTPS 地址；主机必须在组件回调白名单中。"
+        description=(
+            "接收终态结果的回调地址；默认要求 HTTPS。非生产测试环境可在显式启用后使用"
+            "白名单内的 HTTP 主机和端口。"
+        )
     )
     listen_duration_days: int | None = Field(
         default=None,
@@ -118,9 +121,9 @@ class ExternalClaimedEvent(ExternalEventBase):
 
     @field_validator("callback_url")
     @classmethod
-    def callback_must_use_https(cls, value: str) -> str:
-        if not value.lower().startswith("https://"):
-            raise ValueError("callbackUrl must use HTTPS")
+    def callback_must_use_http_transport(cls, value: str) -> str:
+        if not value.lower().startswith(("https://", "http://")):
+            raise ValueError("callbackUrl must use HTTP or HTTPS")
         return value
 
     @model_validator(mode="after")

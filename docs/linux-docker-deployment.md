@@ -23,7 +23,7 @@ chmod +x scripts/*.sh
 bash scripts/docker-deploy-linux.sh
 ```
 
-`.env` 中必须替换数据库密码和正式 HTTPS 地址。若启用合作接口，还必须设置至少 32 字符的 HMAC secret 和回调域名白名单。不要提交或打包真实 `.env`。
+`.env` 中必须替换数据库密码和正式 HTTPS 地址。若启用合作接口，还必须设置至少 32 字符的 HMAC secret 和回调域名白名单。生产环境必须保持 `EXTERNAL_CALLBACK_ALLOW_HTTP=false`；程序也会拒绝以开启状态启动生产配置。不要提交或打包真实 `.env`。
 
 首次启动后创建运维凭据，输出的 Token 只显示一次：
 

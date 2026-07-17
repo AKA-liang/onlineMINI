@@ -136,7 +136,9 @@ class ExternalCooperationTask(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "request_hash ~ '^[0-9a-f]{64}$'",
             name="request_hash_sha256",
         ),
-        CheckConstraint("callback_url ~* '^https://'", name="callback_url_https"),
+        CheckConstraint(
+            "callback_url ~* '^https?://'", name="callback_url_http_or_https"
+        ),
         CheckConstraint("current_result_version >= 0", name="result_version_nonnegative"),
         CheckConstraint("version > 0", name="version_positive"),
         Index("ix_external_cooperation_tasks_mapping_status", "activity_mapping_id", "status"),
@@ -357,7 +359,9 @@ class ExternalCallbackDelivery(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "(lease_owner IS NULL) = (lease_expires_at IS NULL)",
             name="lease_fields_consistent",
         ),
-        CheckConstraint("callback_url ~* '^https://'", name="callback_url_https"),
+        CheckConstraint(
+            "callback_url ~* '^https?://'", name="callback_url_http_or_https"
+        ),
         Index(
             "ix_external_callback_deliveries_dispatch",
             "status",

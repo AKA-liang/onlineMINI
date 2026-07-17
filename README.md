@@ -93,15 +93,18 @@ EXTERNAL_COOPERATION_ENABLED=true
 EXTERNAL_COOPERATION_APP_ID=<partner-app-id>
 EXTERNAL_COOPERATION_APP_SECRET=<at-least-32-random-characters>
 EXTERNAL_CALLBACK_ALLOWED_HOSTS=callback.example.com
+# 仅测试/开发可开启；生产环境必须保持 false。
+EXTERNAL_CALLBACK_ALLOW_HTTP=false
 ```
 
-回调仅允许白名单中的 HTTPS 主机，不跟随重定向，并执行 DNS/IP 安全校验。密钥轮换时可短期配置 `EXTERNAL_COOPERATION_PREVIOUS_APP_SECRET`；入站同时接受新旧密钥，出站只使用当前密钥。
+回调默认仅允许白名单中的 HTTPS 主机。受控测试环境确需 HTTP 时，必须同时设置 `EXTERNAL_CALLBACK_ALLOW_HTTP=true`，并在 `EXTERNAL_CALLBACK_ALLOWED_HOSTS` 中精确写入 `host:port`；生产环境禁止开启。所有回调均不跟随重定向，并执行 DNS/IP 安全校验。密钥轮换时可短期配置 `EXTERNAL_COOPERATION_PREVIOUS_APP_SECRET`；入站同时接受新旧密钥，出站只使用当前密钥。
 
 不要把真实账号、密码、Token、HMAC secret 或运维 API Key 提交到仓库。生产必须使用 TLS、强数据库凭据和秘密管理系统，并保持 `ops-api` 仅私网可达。
 
 ## 文档
 
 - [Base URL 与局域网调用](docs/base-url-and-lan-access.md)
+- [测试环境 HTTP 回调兼容升级](docs/test-environment-http-callback-upgrade.md)
 - [合作方接口说明](docs/external-cooperation-api.md)
 - [合作方交付版接口文档](docs/shijie-live-cooperation-api-v1.0.0.md)
 - [公网 OpenAPI 1.0.0](docs/external-cooperation-v1.0.0.json)

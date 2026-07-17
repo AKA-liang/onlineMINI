@@ -12,7 +12,7 @@ onlineMINI 是独立的蝉妈妈日级商品履约验证组件。合作方提供
 | 预发 | 由预发环境 `PUBLIC_API_BASE_URL` 配置并在联调时提供 |
 | 生产 | 由生产环境 `PUBLIC_API_BASE_URL` 配置并在上线前提供 |
 
-完整 URL 拼接、局域网连通检查和可复制的 PowerShell HMAC 示例见 [Base URL 与局域网调用](base-url-and-lan-access.md)。受控本机和局域网开发验证可临时使用 HTTP；测试、预发和生产合作接入只允许 HTTPS。
+完整 URL 拼接、局域网连通检查和可复制的 PowerShell HMAC 示例见 [Base URL 与局域网调用](base-url-and-lan-access.md)。受控开发/测试环境的入站 Base URL 和出站回调可按部署约定临时使用 HTTP；生产环境必须使用 HTTPS。
 
 所有业务 ID 都是 JSON 字符串，尤其是 19 位商品 ID，禁止作为 JSON Number、Excel 数值或科学计数法传输。
 
@@ -87,7 +87,7 @@ Content-Type: application/json
 - `claimedAt` 仅用于审计；自然日窗口是结算依据，因此开始日 `claimedAt` 前的数据也可能被计入。
 - 可选 `listenDurationDays` 只为旧协议兼容，不参与结算，也不参与不可变业务哈希。
 - 活动结束后 48 小时内仍可领取并立即扫描；超过 48 小时仍可靠接收，但结论为 `UNRESOLVED`。
-- `callbackUrl` 必须是已配置白名单内的 HTTPS 主机，不接受重定向。
+- `callbackUrl` 默认必须是已配置白名单内的 HTTPS 地址，不接受重定向。受控测试环境只有在服务端显式开启 `EXTERNAL_CALLBACK_ALLOW_HTTP=true` 时才接受 HTTP；若使用非默认端口，白名单必须精确包含 `host:port`。生产环境始终禁止 HTTP。
 
 可靠持久化后返回 `202 Accepted`；相同 `eventId` 和相同内容重放返回 `200` 及 `Idempotent-Replay: true`。两者都不代表验证已完成。
 
@@ -340,11 +340,11 @@ GET /api/v1/external/live-cooperations/10001/kols/20001
 
 | 状态 | 含义 |
 |---|---|
-| `400` | URL、业务字段或业务操作非法 |
+| `400` | URL 不符合当前环境的 HTTPS/HTTP 开关或精确白名单策略，或业务字段/操作非法 |
 | `401` | App ID、时间戳、nonce 格式或签名无效 |
 | `404` | 活动或合作任务不存在 |
 | `409` | nonce 重放、eventId 冲突或不可变数据冲突 |
-| `422` | JSON 类型或请求结构不符合协议；该阶段不会消耗 nonce |
+| `422` | JSON 类型、请求结构或 `callbackUrl` 的 HTTP(S) 基本格式不符合协议；该阶段不会消耗 nonce |
 | `503` | 外部合作集成尚未启用 |
 
 通过模型校验后，即使后续业务校验返回错误，nonce 也已被消费；修正请求必须使用新 nonce。
