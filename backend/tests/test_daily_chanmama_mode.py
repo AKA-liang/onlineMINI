@@ -8,7 +8,7 @@ import pytest
 from pydantic import SecretStr
 
 from app.config import Settings
-from app.enums import ActivityStatus, HistoryScanStatus
+from app.enums import HistoryScanStatus
 from app.models import HistoryProductScan
 from app.services import history as history_service
 from app.tasks import history as history_tasks
@@ -21,49 +21,48 @@ def _settings(**overrides: Any) -> Settings:
         "chanmama_history_calls_enabled": True,
         "chanmama_username": "account",
         "chanmama_password": SecretStr("secret"),
-        "daily_history_initial_delay_minutes": 60,
         "daily_history_refresh_interval_minutes": 60,
-        "daily_history_no_match_confirmations": 2,
-        "daily_history_negative_delay_hours": 24,
         "daily_history_settlement_deadline_hours": 48,
+        "daily_history_poll_hour_beijing": 9,
+        "daily_history_poll_minute_beijing": 0,
         "chanmama_history_lease_seconds": 180,
     }
     values.update(overrides)
     return Settings(**values)
 
 
-def test_daily_boundaries_are_relative_to_activity_end(
+def test_daily_final_poll_is_end_plus_one_at_beijing_0900(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(history_service, "get_settings", lambda: _settings())
     activity = SimpleNamespace(end_at=NOW)
-    assert history_service.daily_history_ready_at(activity) == NOW + timedelta(hours=1)
-    assert history_service.daily_negative_ready_at(activity) == NOW + timedelta(hours=24)
+
+    assert history_service.daily_final_poll_at(activity) == datetime(
+        2026, 7, 15, 1, 0, tzinfo=UTC
+    )
     assert history_service.daily_settlement_deadline(activity) == NOW + timedelta(hours=48)
 
 
-def test_negative_requires_two_complete_scans_and_last_scan_after_24_hours(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(history_service, "get_settings", lambda: _settings())
-    activity = SimpleNamespace(
-        status=ActivityStatus.SETTLING,
-        end_at=NOW,
+def test_negative_requires_complete_cumulative_date_coverage() -> None:
+    complete = [
+        (date(2026, 7, 1), date(2026, 7, 7)),
+        (date(2026, 7, 5), date(2026, 7, 11)),
+    ]
+    with_gap = [
+        (date(2026, 7, 1), date(2026, 7, 5)),
+        (date(2026, 7, 7), date(2026, 7, 11)),
+    ]
+
+    assert history_service.covers_activity_window(
+        complete,
+        start_date=date(2026, 7, 1),
+        end_date=date(2026, 7, 11),
     )
-    scan = SimpleNamespace(
-        status=HistoryScanStatus.SUCCEEDED,
-        is_complete=True,
-        complete_attempt_count=1,
-        finished_at=NOW + timedelta(hours=25),
+    assert not history_service.covers_activity_window(
+        with_gap,
+        start_date=date(2026, 7, 1),
+        end_date=date(2026, 7, 11),
     )
-    assert not history_service.daily_no_match_is_final(scan, activity)
-    scan.complete_attempt_count = 2
-    scan.finished_at = NOW + timedelta(hours=23, minutes=59)
-    assert not history_service.daily_no_match_is_final(scan, activity)
-    scan.finished_at = NOW + timedelta(hours=24)
-    assert history_service.daily_no_match_is_final(scan, activity)
-    activity.status = ActivityStatus.ACTIVE
-    assert not history_service.daily_no_match_is_final(scan, activity)
 
 
 class _ClaimSession:

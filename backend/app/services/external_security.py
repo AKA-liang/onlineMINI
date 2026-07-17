@@ -130,21 +130,29 @@ def parse_callback_url(
     value: str,
     *,
     allowed_hosts: Sequence[str] | frozenset[str],
+    allow_http: bool = False,
 ) -> SplitResult:
     try:
         parsed = urlsplit(value)
         port = parsed.port
     except ValueError as exc:
         raise ExternalCallbackUrlError("callback URL is invalid") from exc
-    if parsed.scheme.casefold() != "https":
-        raise ExternalCallbackUrlError("callback URL must use HTTPS")
+    scheme = parsed.scheme.casefold()
+    allowed_schemes = {"https", "http"} if allow_http else {"https"}
+    if scheme not in allowed_schemes:
+        raise ExternalCallbackUrlError(
+            "callback URL must use HTTPS"
+            if not allow_http
+            else "callback URL must use HTTP or HTTPS"
+        )
     if not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
         raise ExternalCallbackUrlError("callback URL contains forbidden components")
     host = parsed.hostname.rstrip(".").casefold()
     authority = f"{host}:{port}" if port is not None else host
     allowlist = {item.strip().rstrip(".").casefold() for item in allowed_hosts if item.strip()}
-    default_https_port = port is None or port == 443
-    if authority not in allowlist and not (default_https_port and host in allowlist):
+    default_port = 443 if scheme == "https" else 80
+    uses_default_port = port is None or port == default_port
+    if authority not in allowlist and not (uses_default_port and host in allowlist):
         raise ExternalCallbackUrlError("callback URL host is not allowlisted")
     return parsed
 
@@ -159,10 +167,11 @@ async def validate_callback_target(
     parsed = parse_callback_url(
         value,
         allowed_hosts=config.external_callback_host_allowlist,
+        allow_http=config.external_callback_allow_http,
     )
     host = parsed.hostname
     assert host is not None
-    port = parsed.port or 443
+    port = parsed.port or (443 if parsed.scheme.casefold() == "https" else 80)
     addresses = tuple(resolved_addresses or ())
     if not addresses:
         try:

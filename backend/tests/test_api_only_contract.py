@@ -87,6 +87,34 @@ def test_callback_retry_schedule_matches_partner_contract() -> None:
     )
 
 
+def test_production_rejects_http_callback_compatibility_mode() -> None:
+    with pytest.raises(ValueError, match="EXTERNAL_CALLBACK_ALLOW_HTTP is forbidden"):
+        Settings(
+            _env_file=None,
+            environment="production",
+            public_api_base_url="https://api.example.test",
+            ops_api_base_url="https://ops.example.test",
+            database_url=SecretStr(
+                "postgresql+asyncpg://service:strong-password@postgres:5432/onlinemini"
+            ),
+            external_callback_allow_http=True,
+        )
+
+
+def test_prod_alias_cannot_bypass_http_callback_production_guard() -> None:
+    with pytest.raises(ValueError, match="EXTERNAL_CALLBACK_ALLOW_HTTP is forbidden"):
+        Settings(
+            _env_file=None,
+            environment=" prod ",
+            public_api_base_url="https://api.example.test",
+            ops_api_base_url="https://ops.example.test",
+            database_url=SecretStr(
+                "postgresql+asyncpg://service:strong-password@postgres:5432/onlinemini"
+            ),
+            external_callback_allow_http=True,
+        )
+
+
 class _CallbackAttemptSession:
     def __init__(self, delivery: SimpleNamespace, attempt: SimpleNamespace) -> None:
         self.delivery = delivery
@@ -242,6 +270,46 @@ def test_public_openapi_declares_all_hmac_headers() -> None:
         "HmacNonce",
         "HmacSignature",
     }
+
+
+def test_public_openapi_documents_operations_and_external_fields() -> None:
+    from app.public_main import app
+
+    schema = app.openapi()
+    paths = schema["paths"]
+    event_operation = paths["/api/v1/external/live-cooperations/events"]["post"]
+    status_operation = paths[
+        "/api/v1/external/live-cooperations/{cooperationId}/kols/{kolId}"
+    ]["get"]
+    assert event_operation["summary"]
+    assert event_operation["description"]
+    assert status_operation["summary"]
+    assert status_operation["description"]
+    assert all(parameter.get("description") for parameter in event_operation["parameters"])
+    assert all(parameter.get("description") for parameter in status_operation["parameters"])
+
+    components = schema["components"]["schemas"]
+    public_models = {
+        "ExternalClaimedEvent",
+        "ExternalCancelledEvent",
+        "ExternalWindowExtendedEvent",
+        "ExternalEventReceipt",
+        "ExternalCooperationTaskView",
+        "ExternalCooperationResultView",
+        "ExternalCallbackDeliveryView",
+        "ExternalVerificationProgressView",
+        "ExternalCooperationStatusResponse",
+    }
+    for model_name in public_models:
+        properties = components[model_name]["properties"]
+        assert properties, model_name
+        undocumented = [
+            field_name
+            for field_name, field_schema in properties.items()
+            if not field_schema.get("description")
+        ]
+        assert undocumented == [], f"{model_name} missing descriptions: {undocumented}"
+    assert "progress" in components["ExternalCooperationStatusResponse"]["required"]
 
 
 def test_versioned_openapi_files_match_runtime_and_are_api_only() -> None:

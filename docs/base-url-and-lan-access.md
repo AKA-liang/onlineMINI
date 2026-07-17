@@ -20,7 +20,7 @@ http://192.168.168.157:8000/api/v1/external/live-cooperations/10001/kols/20001
 
 `PUBLIC_API_BASE_URL` 表示提供给合作方使用的标准地址；真正决定端口是否可达的是 Docker 的 `8000:8000` 端口映射、主机网络和防火墙。`OPS_API_BASE_URL` 只用于私网运维地址。当前 Compose 将 public-api 发布到所有主机网卡的 8000 端口，将 ops-api 严格限制在 `127.0.0.1:8001`。
 
-局域网 HTTP 只适合受控开发验证。测试、预发和生产合作接入必须使用稳定的 HTTPS 域名，不得把现场局域网 IP 当作生产地址。
+局域网 HTTP 只适合受控开发或测试验证。预发和生产合作接入应使用稳定的 HTTPS 域名，不得把现场局域网 IP 当作生产地址。
 
 ## 2. 当前开发机实测结果
 
@@ -94,6 +94,8 @@ EXTERNAL_COOPERATION_ENABLED=true
 EXTERNAL_COOPERATION_APP_ID=<partner-app-id>
 EXTERNAL_COOPERATION_APP_SECRET=<至少32位随机密钥>
 EXTERNAL_CALLBACK_ALLOWED_HOSTS=callback.example.com
+# 默认 false。只有受控开发/测试回调确需 HTTP 时才设为 true。
+EXTERNAL_CALLBACK_ALLOW_HTTP=false
 ```
 
 然后重建相关容器环境：
@@ -102,7 +104,7 @@ EXTERNAL_CALLBACK_ALLOWED_HOSTS=callback.example.com
 docker compose up -d --force-recreate public-api worker
 ```
 
-未启用外部合作配置时，业务接口返回 HTTP `503`；这不是网络故障。`callbackUrl` 必须是白名单内可实际接收结果的 HTTPS 地址。
+未启用外部合作配置时，业务接口返回 HTTP `503`；这不是网络故障。`callbackUrl` 默认必须是白名单内可实际接收结果的 HTTPS 地址。受控测试回调确需 HTTP 时，还必须设置 `EXTERNAL_CALLBACK_ALLOW_HTTP=true`；例如 `http://testjzsy.jinxs168.cn:7070/...` 需对应白名单 `testjzsy.jinxs168.cn:7070`。HTTP 内容不加密，只能用于测试，生产配置会拒绝开启该开关。
 
 ## 5. PowerShell HMAC 调用函数
 

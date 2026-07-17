@@ -146,10 +146,7 @@ def clock_and_settings(monkeypatch: pytest.MonkeyPatch) -> tuple[FrozenClock, Se
             "integration-secret-that-is-longer-than-thirty-two-bytes"
         ),
         external_callback_allowed_hosts="callback.example.test",
-        daily_history_initial_delay_minutes=60,
         daily_history_refresh_interval_minutes=60,
-        daily_history_no_match_confirmations=2,
-        daily_history_negative_delay_hours=24,
         daily_history_settlement_deadline_hours=48,
     )
 
@@ -159,7 +156,6 @@ def clock_and_settings(monkeypatch: pytest.MonkeyPatch) -> tuple[FrozenClock, Se
         "app.services.external_results",
         "app.services.history",
         "app.services.retention",
-        "app.services.settlement",
     ):
         monkeypatch.setattr(f"{module_name}.get_settings", lambda: settings)
         monkeypatch.setattr(f"{module_name}.now_utc", clock.now)

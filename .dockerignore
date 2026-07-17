@@ -11,3 +11,7 @@
 data
 logs
 artifacts
+backups
+*.zip
+*.tar
+*.tar.gz

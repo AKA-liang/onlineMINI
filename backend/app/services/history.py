@@ -1,9 +1,12 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+import hashlib
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -38,9 +41,21 @@ TERMINAL_SCAN_STATES = {
 ACTIONABLE_MEMBERS = {
     MemberStatus.PENDING,
     MemberStatus.VERIFYING,
-    MemberStatus.NOT_COMPLETED,
-    MemberStatus.UNRESOLVED,
 }
+POLLING_MEMBERS = {
+    MemberStatus.PENDING,
+    MemberStatus.VERIFYING,
+}
+
+
+@dataclass(frozen=True)
+class MemberHistoryCoverage:
+    """Merged, complete Chanmama coverage for one activity member."""
+
+    intervals: tuple[tuple[date, date], ...]
+    covered_start_date: date | None
+    covered_end_date: date | None
+    is_complete: bool
 
 
 def _scan_key(
@@ -49,16 +64,68 @@ def _scan_key(
     return f"chanmama-history:{influencer_id}:{scope.value}:{start_date}:{end_date}"
 
 
-def daily_history_ready_at(activity: Activity) -> datetime:
-    return activity.end_at + timedelta(
-        minutes=get_settings().daily_history_initial_delay_minutes
-    )
+def _scan_lock_key(value: str) -> int:
+    return int.from_bytes(hashlib.sha256(value.encode()).digest()[:8], "big", signed=True)
 
 
-def daily_negative_ready_at(activity: Activity) -> datetime:
-    return activity.end_at + timedelta(
-        hours=get_settings().daily_history_negative_delay_hours
+def _beijing_now(value: datetime | None = None) -> datetime:
+    current = value or now_utc()
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=UTC)
+    return current.astimezone(BEIJING)
+
+
+def daily_poll_ready(value: datetime | None = None) -> bool:
+    """Return whether today's 09:00 (configurable) Beijing poll is due."""
+
+    settings = get_settings()
+    current = _beijing_now(value)
+    scheduled = time(
+        settings.daily_history_poll_hour_beijing,
+        settings.daily_history_poll_minute_beijing,
     )
+    return current.time().replace(tzinfo=None) >= scheduled
+
+
+def daily_poll_at(poll_date: date) -> datetime:
+    """Configured Beijing poll time for a natural day, normalized to UTC."""
+
+    settings = get_settings()
+    return datetime.combine(
+        poll_date,
+        time(
+            settings.daily_history_poll_hour_beijing,
+            settings.daily_history_poll_minute_beijing,
+        ),
+        tzinfo=BEIJING,
+    ).astimezone(UTC)
+
+
+def daily_final_poll_at(activity: Activity) -> datetime:
+    """The first scheduled poll that can include the activity's final day."""
+
+    end_date = activity.end_at.astimezone(BEIJING).date()
+    return daily_poll_at(end_date + timedelta(days=1))
+
+
+def daily_query_window(
+    activity: Activity, *, poll_date: date | None = None
+) -> tuple[date, date] | None:
+    """Return the retrievable rolling window for a Beijing polling day.
+
+    Chanmama exposes the seven previous *complete* natural days.  Current-day
+    data is deliberately excluded, and the requested interval is clipped to
+    the cooperation's authoritative inclusive date window.
+    """
+
+    today = poll_date or _beijing_now().date()
+    activity_start = activity.start_at.astimezone(BEIJING).date()
+    activity_end = activity.end_at.astimezone(BEIJING).date()
+    query_start = max(activity_start, today - timedelta(days=7))
+    query_end = min(activity_end, today - timedelta(days=1))
+    if query_start > query_end:
+        return None
+    return query_start, query_end
 
 
 def daily_settlement_deadline(activity: Activity) -> datetime:
@@ -67,18 +134,118 @@ def daily_settlement_deadline(activity: Activity) -> datetime:
     )
 
 
-def daily_no_match_is_final(scan: HistoryProductScan, activity: Activity) -> bool:
-    """A negative requires two full scans and a full scan at/after end + 24h."""
+def merge_date_intervals(
+    intervals: Iterable[tuple[date, date]],
+) -> tuple[tuple[date, date], ...]:
+    """Merge inclusive date intervals, including directly adjacent ranges."""
 
-    settings = get_settings()
+    merged: list[tuple[date, date]] = []
+    for start_date, end_date in sorted(intervals):
+        if start_date > end_date:
+            continue
+        if not merged or start_date > merged[-1][1] + timedelta(days=1):
+            merged.append((start_date, end_date))
+            continue
+        previous_start, previous_end = merged[-1]
+        merged[-1] = (previous_start, max(previous_end, end_date))
+    return tuple(merged)
+
+
+def covers_activity_window(
+    intervals: Iterable[tuple[date, date]],
+    *,
+    start_date: date,
+    end_date: date,
+) -> bool:
+    """Return true only when complete intervals cover every activity date."""
+
+    merged = merge_date_intervals(intervals)
     return bool(
-        activity.status in {ActivityStatus.SETTLING, ActivityStatus.FINISHED}
-        and scan.status == HistoryScanStatus.SUCCEEDED
-        and scan.is_complete
-        and scan.complete_attempt_count >= settings.daily_history_no_match_confirmations
-        and scan.finished_at is not None
-        and scan.finished_at >= daily_negative_ready_at(activity)
+        merged
+        and merged[0][0] <= start_date
+        and merged[0][1] >= end_date
     )
+
+
+async def member_history_coverage(
+    session: AsyncSession,
+    member_id: str,
+    activity: Activity,
+) -> MemberHistoryCoverage:
+    """Build cumulative coverage from all successful full-page daily scans."""
+
+    activity_start = activity.start_at.astimezone(BEIJING).date()
+    activity_end = activity.end_at.astimezone(BEIJING).date()
+    rows = (
+        await session.execute(
+            select(
+                HistoryProductScan.query_start_date,
+                HistoryProductScan.query_end_date,
+            )
+            .join(
+                HistoryScanConsumer,
+                HistoryScanConsumer.scan_id == HistoryProductScan.id,
+            )
+            .where(
+                HistoryScanConsumer.activity_member_id == member_id,
+                HistoryProductScan.status == HistoryScanStatus.SUCCEEDED,
+                HistoryProductScan.is_complete.is_(True),
+            )
+        )
+    ).all()
+    clipped = [
+        (max(start_date, activity_start), min(end_date, activity_end))
+        for start_date, end_date in rows
+        if end_date >= activity_start and start_date <= activity_end
+    ]
+    merged = merge_date_intervals(clipped)
+    contiguous_from_start = (
+        merged[0] if merged and merged[0][0] <= activity_start else None
+    )
+    return MemberHistoryCoverage(
+        intervals=merged,
+        covered_start_date=(contiguous_from_start[0] if contiguous_from_start else None),
+        covered_end_date=(contiguous_from_start[1] if contiguous_from_start else None),
+        is_complete=covers_activity_window(
+            merged,
+            start_date=activity_start,
+            end_date=activity_end,
+        ),
+    )
+
+
+async def daily_no_match_is_final(
+    session: AsyncSession,
+    member_id: str,
+    activity: Activity,
+    *,
+    as_of: datetime | None = None,
+) -> bool:
+    """Finalize a negative only after end+1 and cumulative complete coverage."""
+
+    current = as_of or now_utc()
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=UTC)
+    if current < daily_final_poll_at(activity):
+        return False
+    # Settlement is intentionally defensive: a positive row from any earlier
+    # complete or partial scan always outranks cumulative negative coverage,
+    # even if a previous consumer evaluation was interrupted.
+    positive_count = await session.scalar(
+        select(func.count())
+        .select_from(HistoryProductObservation)
+        .join(
+            HistoryScanConsumer,
+            HistoryScanConsumer.scan_id == HistoryProductObservation.scan_id,
+        )
+        .where(
+            HistoryScanConsumer.activity_member_id == member_id,
+            HistoryProductObservation.product_id == activity.product_id,
+        )
+    )
+    if positive_count:
+        return False
+    return (await member_history_coverage(session, member_id, activity)).is_complete
 
 
 async def _get_or_create_scan(
@@ -94,6 +261,13 @@ async def _get_or_create_scan(
     retry_interval: timedelta | None = None,
 ) -> HistoryProductScan:
     key = _scan_key(influencer_id, scope, start_date, end_date)
+    # Different activities may share the same influencer/date scan. Serialize
+    # the select-or-insert section across transactions to prevent a unique-key
+    # race without weakening the database dedupe invariant.
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(:key)"),
+        {"key": _scan_lock_key(key)},
+    )
     scan = await session.scalar(
         select(HistoryProductScan).where(HistoryProductScan.dedupe_key == key).with_for_update()
     )
@@ -142,8 +316,9 @@ async def request_activity_history_scans(
     include_recent_7d: bool = False,
     retry_incomplete: bool = True,
     page_size: int = 50,
+    poll_date: date | None = None,
 ) -> list[HistoryProductScan]:
-    """Create/share the exact activity-date scan and schedule hourly refreshes."""
+    """Create/share one rolling scan for the requested Beijing polling day."""
 
     del include_recent_7d  # API-only mode has one authoritative date-window scan.
     settings = get_settings()
@@ -152,20 +327,24 @@ async def request_activity_history_scans(
     )
     if activity is None:
         raise NotFound("activity not found")
+    if now_utc() >= daily_settlement_deadline(activity):
+        # The 48-hour safety boundary belongs to UNRESOLVED reconciliation;
+        # never admit fresh automatic scans after the task has left its pool.
+        return []
+    query_window = daily_query_window(activity, poll_date=poll_date)
+    if query_window is None:
+        return []
+    start_date, end_date = query_window
     members = list(
         await session.scalars(
-            select(ActivityMember).where(ActivityMember.activity_id == activity.id)
+            select(ActivityMember)
+            .where(ActivityMember.activity_id == activity.id)
+            .order_by(ActivityMember.influencer_id, ActivityMember.id)
         )
     )
-    start_date = activity.start_at.astimezone(BEIJING).date()
-    end_date = activity.end_at.astimezone(BEIJING).date()
     scans: dict[str, HistoryProductScan] = {}
     for member in members:
-        if member.status in {
-            MemberStatus.COMPLETED,
-            MemberStatus.CANCELLED,
-            MemberStatus.EXEMPT,
-        }:
+        if member.status not in POLLING_MEMBERS:
             continue
         if member.status == MemberStatus.PENDING:
             member.status = MemberStatus.VERIFYING
@@ -203,29 +382,6 @@ async def request_activity_history_scans(
         if scan.status in TERMINAL_SCAN_STATES or scan.status == HistoryScanStatus.RETRY:
             await evaluate_scan_consumers(session, scan.id)
 
-    if now_utc() < daily_settlement_deadline(activity):
-        refresh_interval = timedelta(minutes=settings.daily_history_refresh_interval_minutes)
-        for scan in scans.values():
-            if scan.status != HistoryScanStatus.SUCCEEDED or scan.finished_at is None:
-                continue
-            waiting = int(
-                (
-                    await session.scalar(
-                        select(func.count())
-                        .select_from(HistoryScanConsumer)
-                        .where(
-                            HistoryScanConsumer.scan_id == scan.id,
-                            HistoryScanConsumer.status == HistoryConsumerStatus.WAITING,
-                        )
-                    )
-                )
-                or 0
-            )
-            if waiting and scan.finished_at + refresh_interval <= now_utc():
-                scan.status = HistoryScanStatus.RETRY
-                scan.available_at = now_utc()
-                scan.is_complete = False
-                scan.termination_reason = None
     return list(scans.values())
 
 
@@ -275,13 +431,6 @@ async def evaluate_scan_consumers(session: AsyncSession, scan_id: str) -> int:
         if member is None or activity is None:
             consumer.status = HistoryConsumerStatus.INCOMPLETE
             consumer.reason = "ACTIVITY_MEMBER_NOT_AVAILABLE"
-        elif (
-            scan.query_start_date != activity.start_at.astimezone(BEIJING).date()
-            or scan.query_end_date != activity.end_at.astimezone(BEIJING).date()
-        ) and observation is None:
-            consumer.status = HistoryConsumerStatus.CANCELLED
-            consumer.reason = "SUPERSEDED_BY_WINDOW_EXTENSION"
-            consumer.matched_observation_id = None
         elif await _has_manual_decision(session, member.id):
             consumer.status = HistoryConsumerStatus.REVIEW_REQUIRED
             consumer.reason = "MANUAL_DECISION_EXISTS"
@@ -312,7 +461,7 @@ async def evaluate_scan_consumers(session: AsyncSession, scan_id: str) -> int:
                 await materialize_external_result(session, member.id)
         elif scan.status == HistoryScanStatus.SUCCEEDED and scan.is_complete:
             consumer.matched_observation_id = None
-            if daily_no_match_is_final(scan, activity):
+            if await daily_no_match_is_final(session, member.id, activity):
                 consumer.status = HistoryConsumerStatus.NO_MATCH
                 consumer.reason = "TARGET_NOT_PRESENT_IN_CONFIRMED_DAILY_SCAN"
                 if member.status in ACTIONABLE_MEMBERS:
@@ -330,7 +479,7 @@ async def evaluate_scan_consumers(session: AsyncSession, scan_id: str) -> int:
                         await materialize_external_result(session, member.id)
             else:
                 consumer.status = HistoryConsumerStatus.WAITING
-                consumer.reason = "DAILY_NO_MATCH_AWAITING_REFRESH"
+                consumer.reason = "DAILY_NO_MATCH_AWAITING_NEXT_POLL"
         elif scan.status in TERMINAL_SCAN_STATES:
             consumer.status = HistoryConsumerStatus.INCOMPLETE
             consumer.reason = "DAILY_HISTORY_SCAN_INCOMPLETE"

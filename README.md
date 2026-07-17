@@ -1,6 +1,6 @@
 # onlineMINI
 
-onlineMINI 是一个独立的 API-only 日级履约验证组件。合作方按达人推送活动任务，组件在活动结束后按北京时间自然日拉取蝉妈妈全部商品分页，只用抖音原始 `product_id` 字符串精确匹配，并将全部终态可靠回调给合作方。
+onlineMINI 是一个独立的 API-only 日级履约验证组件。合作方按达人推送活动任务，组件从领取起按北京时间自然日滚动拉取蝉妈妈全部商品分页，只用抖音原始 `product_id` 字符串精确匹配，并将全部终态可靠回调给合作方。
 
 项目不依赖其他业务项目或终端采集链路。PostgreSQL 是业务事实源；Redis 仅用于 Celery、限流、Token 与短期状态。
 
@@ -8,9 +8,9 @@ onlineMINI 是一个独立的 API-only 日级履约验证组件。合作方按�
 
 1. 公网 API 接收并可靠落库 `CLAIMED`、`CANCELLED`、`WINDOW_EXTENDED` 事件。
 2. 同一 `externalActivityId` 的达人归入同一活动；商品、日期和时区必须一致。
-3. 活动结束 60 分钟后开始扫描，未命中时每小时重扫。
-4. 任一完整或部分扫描精确命中目标 `product_id` 即结算 `COMPLETED`。
-5. `NOT_COMPLETED` 至少需要两次完整全分页未命中，且最后一次不早于活动结束后 24 小时。
+3. 领取时若已有历史完整自然日可查则立即首扫；否则等待次日，北京时间每天 `09:00` 查询活动范围与前 7 个完整自然日的交集。
+4. 每次完整扫描和证据持续保留，长活动通过每日窗口并集累计覆盖；任一完整或部分扫描精确命中目标 `product_id` 即结算 `COMPLETED` 并退出轮询池。
+5. 结束日次日执行最后一轮；只有累计完整扫描连续覆盖整个验证窗口且始终未命中，才结算 `NOT_COMPLETED`。
 6. 活动结束后 48 小时仍无法获得完整覆盖时结算 `UNRESOLVED`，绝不把接口异常、达人未覆盖或分页不完整误判为未完成。
 7. `COMPLETED`、`NOT_COMPLETED`、`UNRESOLVED`、`CANCELLED` 均生成版本化结果并异步回调。
 
@@ -93,15 +93,18 @@ EXTERNAL_COOPERATION_ENABLED=true
 EXTERNAL_COOPERATION_APP_ID=<partner-app-id>
 EXTERNAL_COOPERATION_APP_SECRET=<at-least-32-random-characters>
 EXTERNAL_CALLBACK_ALLOWED_HOSTS=callback.example.com
+# 仅测试/开发可开启；生产环境必须保持 false。
+EXTERNAL_CALLBACK_ALLOW_HTTP=false
 ```
 
-回调仅允许白名单中的 HTTPS 主机，不跟随重定向，并执行 DNS/IP 安全校验。密钥轮换时可短期配置 `EXTERNAL_COOPERATION_PREVIOUS_APP_SECRET`；入站同时接受新旧密钥，出站只使用当前密钥。
+回调默认仅允许白名单中的 HTTPS 主机。受控测试环境确需 HTTP 时，必须同时设置 `EXTERNAL_CALLBACK_ALLOW_HTTP=true`，并在 `EXTERNAL_CALLBACK_ALLOWED_HOSTS` 中精确写入 `host:port`；生产环境禁止开启。所有回调均不跟随重定向，并执行 DNS/IP 安全校验。密钥轮换时可短期配置 `EXTERNAL_COOPERATION_PREVIOUS_APP_SECRET`；入站同时接受新旧密钥，出站只使用当前密钥。
 
 不要把真实账号、密码、Token、HMAC secret 或运维 API Key 提交到仓库。生产必须使用 TLS、强数据库凭据和秘密管理系统，并保持 `ops-api` 仅私网可达。
 
 ## 文档
 
 - [Base URL 与局域网调用](docs/base-url-and-lan-access.md)
+- [测试环境 HTTP 回调兼容升级](docs/test-environment-http-callback-upgrade.md)
 - [合作方接口说明](docs/external-cooperation-api.md)
 - [合作方交付版接口文档](docs/shijie-live-cooperation-api-v1.0.0.md)
 - [公网 OpenAPI 1.0.0](docs/external-cooperation-v1.0.0.json)

@@ -13,9 +13,10 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.database import AsyncSessionFactory
-from app.enums import ActivityStatus, DataQuality, HistoryScanStatus
+from app.enums import ActivityStatus, DataQuality, HistoryScanStatus, MemberStatus
 from app.models import (
     Activity,
+    ActivityMember,
     HistoryProductObservation,
     HistoryProductScan,
     HistoryProductScanPage,
@@ -29,6 +30,7 @@ from app.providers.chanmama_history import (
 )
 from app.services.events import now_utc
 from app.services.history import (
+    daily_poll_ready,
     evaluate_scan_consumers,
     reconcile_expired_finished_daily_activity,
     reevaluate_legacy_recent_7d_consumers,
@@ -139,6 +141,35 @@ async def _persist_result(
             or scan.lease_generation != generation
             or not secrets.compare_digest(scan.lease_token or "", token)
         ):
+            return False
+        if (
+            result.start_date != scan.query_start_date
+            or result.end_date != scan.query_end_date
+        ):
+            # Never credit coverage (or negative evidence) to a provider
+            # response for a different date window.
+            scan.finished_at = received
+            scan.lease_owner = None
+            scan.lease_token = None
+            scan.lease_expires_at = None
+            scan.is_complete = False
+            scan.termination_reason = HistoryFetchStatus.PARSE_ERROR.value
+            scan.last_error_code = "HISTORY_WINDOW_MISMATCH"
+            scan.last_error_message = (
+                f"requested {scan.query_start_date}..{scan.query_end_date}; "
+                f"received {result.start_date}..{result.end_date}"
+            )
+            if scan.attempt_count < settings.chanmama_history_scan_max_attempts:
+                scan.status = HistoryScanStatus.RETRY
+                scan.available_at = received + timedelta(
+                    seconds=_retry_delay_seconds(
+                        scan.attempt_count,
+                        settings.chanmama_history_retry_base_seconds,
+                    )
+                )
+            else:
+                scan.status = HistoryScanStatus.FAILED
+            await evaluate_scan_consumers(session, scan.id)
             return False
         scan.author_id = result.author_id
         scan.account_id = result.account_id
@@ -392,22 +423,27 @@ def recover_expired_history_scan_leases_task() -> int:
 def ensure_history_fallbacks_task() -> int:
     async def work() -> int:
         settings = get_settings()
-        if not settings.chanmama_history_calls_enabled:
+        if not settings.chanmama_history_calls_enabled or not daily_poll_ready():
             return 0
-        cutoff = now_utc() - timedelta(hours=settings.chanmama_history_lookback_hours)
-        history_ready_cutoff = now_utc() - timedelta(
-            minutes=settings.daily_history_initial_delay_minutes
-        )
         async with AsyncSessionFactory() as session, session.begin():
             activity_ids = list(
                 await session.scalars(
-                    select(Activity.id).where(
+                    select(Activity.id)
+                    .join(ActivityMember, ActivityMember.activity_id == Activity.id)
+                    .where(
                         Activity.status.in_(
-                            (ActivityStatus.SETTLING, ActivityStatus.FINISHED)
+                            (
+                                ActivityStatus.ACTIVE,
+                                ActivityStatus.SETTLING,
+                                ActivityStatus.FINISHED,
+                            )
                         ),
-                        Activity.end_at <= history_ready_cutoff,
-                        Activity.end_at >= cutoff,
+                        Activity.start_at <= now_utc(),
+                        ActivityMember.status.in_(
+                            (MemberStatus.PENDING, MemberStatus.VERIFYING)
+                        ),
                     )
+                    .distinct()
                 )
             )
             count = 0

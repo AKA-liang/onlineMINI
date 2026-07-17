@@ -93,6 +93,15 @@ def test_external_event_union_accepts_all_supported_event_types() -> None:
     assert claimed.event_type == ExternalInboundEventType.CLAIMED
 
 
+def test_claimed_schema_accepts_http_for_environment_policy_validation() -> None:
+    payload = _claimed_payload()
+    payload["callbackUrl"] = "http://callback.example.test:7070/result"
+
+    claimed = ExternalClaimedEvent.model_validate(payload)
+
+    assert claimed.callback_url == "http://callback.example.test:7070/result"
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -201,6 +210,76 @@ def test_callback_url_allows_only_an_explicit_non_default_port() -> None:
     parsed = parse_callback_url(value, allowed_hosts={"callback.example.test:8443"})
 
     assert parsed.port == 8443
+
+
+def test_callback_url_allows_http_only_when_enabled_and_exactly_allowlisted() -> None:
+    value = "http://callback.example.test:7070/result"
+
+    parsed = parse_callback_url(
+        value,
+        allowed_hosts={"callback.example.test:7070"},
+        allow_http=True,
+    )
+
+    assert parsed.scheme == "http"
+    assert parsed.port == 7070
+
+    with pytest.raises(ExternalCallbackUrlError, match="not allowlisted"):
+        parse_callback_url(
+            value,
+            allowed_hosts={"callback.example.test"},
+            allow_http=True,
+        )
+
+
+@pytest.mark.asyncio
+async def test_http_callback_target_keeps_public_ip_ssrf_validation() -> None:
+    settings = _settings(
+        external_callback_allow_http=True,
+        external_callback_allowed_hosts="callback.example.test:7070",
+    )
+
+    addresses = await validate_callback_target(
+        "http://callback.example.test:7070/result",
+        settings=settings,
+        resolved_addresses=("93.184.216.34",),
+    )
+
+    assert addresses == ("93.184.216.34",)
+
+
+@pytest.mark.asyncio
+async def test_http_callback_delivery_works_only_in_explicit_test_mode() -> None:
+    settings = _settings(
+        environment="test",
+        external_callback_allow_http=True,
+        external_callback_allowed_hosts="callback.example.test:7070",
+    )
+    captured: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["url"] = str(request.url)
+        captured["signature"] = request.headers["X-JZSY-Sign"]
+        return httpx.Response(200, json={"code": 0}, request=request)
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(handler),
+        follow_redirects=False,
+    ) as client:
+        result = await deliver_callback(
+            "http://callback.example.test:7070/result",
+            {"eventId": "result-http-1"},
+            settings=settings,
+            client=client,
+            resolved_addresses=("93.184.216.34",),
+            request_timestamp=NOW_SECONDS,
+            request_nonce="callback-http-nonce-123",
+        )
+
+    assert result.succeeded is True
+    assert captured["url"] == "http://callback.example.test:7070/result"
+    assert isinstance(captured["signature"], str)
+    assert len(captured["signature"]) == 64
 
 
 @pytest.mark.asyncio

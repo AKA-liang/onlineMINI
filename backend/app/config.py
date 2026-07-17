@@ -4,7 +4,7 @@ import json
 from functools import lru_cache
 from typing import Any
 
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -68,14 +68,12 @@ class Settings(BaseSettings):
     chanmama_history_max_pages: int = Field(default=100, ge=1, le=1000)
     chanmama_history_scan_max_attempts: int = Field(default=5, ge=1, le=20)
     chanmama_history_retry_base_seconds: int = Field(default=60, ge=10, le=3600)
-    chanmama_history_lookback_hours: int = Field(default=72, ge=1, le=720)
     chanmama_history_lease_seconds: int = Field(default=180, ge=60, le=3600)
     chanmama_history_lease_recovery_interval_seconds: int = Field(default=30, ge=10, le=300)
 
-    daily_history_initial_delay_minutes: int = Field(default=60, ge=0, le=2880)
     daily_history_refresh_interval_minutes: int = Field(default=60, ge=5, le=1440)
-    daily_history_no_match_confirmations: int = Field(default=2, ge=1, le=10)
-    daily_history_negative_delay_hours: int = Field(default=24, ge=1, le=720)
+    daily_history_poll_hour_beijing: int = Field(default=9, ge=0, le=23)
+    daily_history_poll_minute_beijing: int = Field(default=0, ge=0, le=59)
     daily_history_settlement_deadline_hours: int = Field(default=48, ge=1, le=720)
 
     external_cooperation_enabled: bool = False
@@ -85,6 +83,9 @@ class Settings(BaseSettings):
     external_hmac_max_skew_seconds: int = Field(default=300, ge=30, le=900)
     external_hmac_nonce_ttl_seconds: int = Field(default=600, ge=300, le=3600)
     external_callback_allowed_hosts: str = ""
+    # Plain HTTP is an explicit non-production compatibility escape hatch. It
+    # remains constrained by the callback host/port allowlist and SSRF checks.
+    external_callback_allow_http: bool = False
     external_callback_timeout_seconds: int = Field(default=15, ge=1, le=120)
     external_callback_lease_seconds: int = Field(default=120, ge=30, le=900)
     external_callback_retry_schedule_seconds: str = "30,120,600,1800,7200,21600,86400"
@@ -94,6 +95,18 @@ class Settings(BaseSettings):
     bootstrap_ops_credential_name: str = "liangtao-ops"
     bootstrap_ops_credential_secret: SecretStr = SecretStr("")
     bootstrap_ops_credential_scopes: str = "*"
+
+    @field_validator("environment", mode="before")
+    @classmethod
+    def normalize_environment(cls, value: object) -> str:
+        normalized = str(value).strip().casefold()
+        aliases = {"dev": "development", "prod": "production"}
+        normalized = aliases.get(normalized, normalized)
+        if normalized not in {"development", "test", "staging", "production"}:
+            raise ValueError(
+                "APP_ENV must be development, test, staging, or production"
+            )
+        return normalized
 
     @property
     def external_callback_host_allowlist(self) -> frozenset[str]:
@@ -187,10 +200,6 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL must use postgresql+asyncpg")
         self._validate_chanmama_accounts()
         _ = self.external_callback_retry_schedule
-        if self.daily_history_negative_delay_hours >= self.daily_history_settlement_deadline_hours:
-            raise ValueError(
-                "DAILY_HISTORY_NEGATIVE_DELAY_HOURS must be lower than the settlement deadline"
-            )
         if self.external_cooperation_enabled:
             current = self.external_cooperation_app_secret.get_secret_value()
             previous = self.external_cooperation_previous_app_secret.get_secret_value()
@@ -205,13 +214,15 @@ class Settings(BaseSettings):
                 )
             if not self.external_callback_host_allowlist:
                 raise ValueError("EXTERNAL_CALLBACK_ALLOWED_HOSTS is required")
-        if self.environment.casefold() == "production":
+        if self.environment == "production":
             if "onlinemini:onlinemini@" in self.database_url.get_secret_value().casefold():
                 raise ValueError("default database credentials are forbidden in production")
             if not self.public_api_base_url.startswith("https://"):
                 raise ValueError("PUBLIC_API_BASE_URL must use HTTPS in production")
             if not self.ops_api_base_url.startswith("https://"):
                 raise ValueError("OPS_API_BASE_URL must use HTTPS in production")
+            if self.external_callback_allow_http:
+                raise ValueError("EXTERNAL_CALLBACK_ALLOW_HTTP is forbidden in production")
         return self
 
 
