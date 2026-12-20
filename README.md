@@ -130,4 +130,28 @@ python -m pytest -q -rs
 
 上述命令在仓库根目录的 PowerShell 中开始执行。未设置 `TEST_DATABASE_URL` 时，独立 PostgreSQL 用例会显示为跳过。要运行这些测试，请按[集成测试说明](backend/tests/README.md)准备使用 `postgresql+asyncpg` 驱动、库名以 `onlinemini_test_` 开头的测试库。常规 `DATABASE_URL` 不会自动启用这些用例。
 
+### 提交检查和 PostgreSQL 验收
+
+[提交检查](.github/workflows/ci.yml) 在 push 和拉取请求时运行。工作目录是 `backend/`，使用 Python 3.12、PostgreSQL 16 和 Redis 7.4。安装开发依赖后先用 `alembic upgrade head` 验证空库迁移，再依次执行 Ruff、mypy 和 pytest。只在独立的空库上复现迁移，避免改动业务表。
+
+| 现象 | 优先核对 |
+| --- | --- |
+| 迁移无法连接 | `DATABASE_URL_SYNC` 使用 psycopg，`DATABASE_URL` 使用 asyncpg，核对两者的主机、端口和数据库 |
+| 队列或缓存连接失败 | Redis 服务是否就绪，`REDIS_URL`、`CELERY_BROKER_URL`、`CELERY_RESULT_BACKEND` 是否指向各自的测试库编号 |
+| 测试提示需要独立 PostgreSQL | 查看 `pytest -rs` 的跳过原因。普通迁移配置与 `TEST_DATABASE_URL` 分开管理 |
+| 只有容量用例跳过 | 确认本次是否计划跑 2,000 条任务，只有明确打开 `RUN_LOAD_TEST=1` 才会运行 |
+
+要验证完整合作流程，在另一个终端按[数据库测试说明](backend/tests/README.md)启动临时容器，等待数据库就绪，在测试终端的 `backend/` 目录设置专用连接，先执行 `python -m pytest -m integration -rs`。如需连同容量场景复测，执行以下命令。
+
+```powershell
+$env:RUN_LOAD_TEST = '1'
+try {
+    python -m pytest -rs
+} finally {
+    Remove-Item Env:RUN_LOAD_TEST
+}
+```
+
+容量用例核对 20 场活动、100 名达人形成的 2,000 条任务是否合并为 100 次扫描，结果与待回调数量是否一致。测试用事务回滚。确认没有意外跳过后，关闭一次性数据库。此处只验证本地任务和回调领取，不向真实合作方发送回调。
+
 当前数据库基线只包含活动、达人、日级扫描证据、外部合作、运维凭据和审计相关的 19 张表。
