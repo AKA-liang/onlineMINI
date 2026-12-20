@@ -31,8 +31,9 @@ onlineMINI 是一个独立的 API-only 日级履约验证组件。合作方按�
 要求 Docker Compose；本地开发后端要求 Python 3.12。
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 # 在 .env 或秘密管理系统中配置蝉妈妈账号、合作方 HMAC 和回调白名单。
+docker compose config --quiet
 docker compose up --build -d
 docker compose ps
 docker compose logs -f public-api ops-api worker scheduler
@@ -44,7 +45,7 @@ docker compose logs -f public-api ops-api worker scheduler
 - 私网运维 OpenAPI：`http://localhost:8001/docs`
 - 存活探针：`GET /health/live`
 - 私网就绪探针：`GET http://localhost:8001/health/ready`
-- 当前开发机局域网 public-api：`http://192.168.168.157:8000`（2026-07-15 实测，IP 可能变化）
+- 局域网调用使用部署机实际地址，例如 `http://192.0.2.10:8000`。示例地址需替换，运维端口仅供本机访问。
 - 完整调用、HMAC 示例和防火墙检查见 [Base URL 与局域网调用](docs/base-url-and-lan-access.md)
 
 生产环境不会暴露动态 OpenAPI。静态版本化规范位于 `docs/`。
@@ -119,10 +120,14 @@ EXTERNAL_CALLBACK_ALLOW_HTTP=false
 
 ```powershell
 cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
-ruff check app tests
+ruff check .
 mypy app
-pytest -q
+python -m pytest -q -rs
 ```
+
+上述命令在仓库根目录的 PowerShell 中开始执行。未设置 `TEST_DATABASE_URL` 时，独立 PostgreSQL 用例会显示为跳过。要运行这些测试，请按[集成测试说明](backend/tests/README.md)准备使用 `postgresql+asyncpg` 驱动、库名以 `onlinemini_test_` 开头的测试库。常规 `DATABASE_URL` 不会自动启用这些用例。
 
 当前数据库基线只包含活动、达人、日级扫描证据、外部合作、运维凭据和审计相关的 19 张表。

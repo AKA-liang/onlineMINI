@@ -222,7 +222,7 @@ class RedisAccountHealthStore:
 
     async def snapshot(self, account_id: str) -> dict[str, Any]:
         status = await self.failure_status(account_id)
-        values = await self.redis.hgetall(self._metrics_key(account_id))  # type: ignore[misc]
+        values = await self.redis.hgetall(self._metrics_key(account_id))
         decoded = {
             (key.decode() if isinstance(key, bytes) else str(key)): (
                 value.decode() if isinstance(value, bytes) else str(value)
@@ -284,7 +284,7 @@ return 0
                 str(now_ms + lease_ms),
                 str(account.max_concurrency),
                 token,
-            )  # type: ignore[misc]
+            )
             if int(acquired or 0) == 1:
                 return concurrency_key
             if time.monotonic() >= deadline:

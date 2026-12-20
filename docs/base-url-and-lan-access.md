@@ -1,42 +1,30 @@
 # onlineMINI Base URL 与局域网调用
 
-本文说明如何把接口路径拼成可调用的完整 URL，并给出当前开发机的局域网调用方法。业务字段、状态和错误码仍以[外部合作接口文档](external-cooperation-api.md)为准。
+本文说明如何把接口路径拼成可调用的完整 URL，并给出局域网地址的确认方法。业务字段、状态和错误码仍以[外部合作接口文档](external-cooperation-api.md)为准。
 
 ## 1. 地址说明
 
 | 场景 | Base URL | 说明 |
 |---|---|---|
 | 本机调用 public-api | `http://127.0.0.1:8000` | 只能在部署机本机使用 |
-| 当前局域网调用 public-api | `http://192.168.168.157:8000` | 2026-07-15 实测可用，地址可能因 DHCP 改变 |
+| 局域网调用 public-api | `http://192.0.2.10:8000` | 示例地址，请替换为部署机当前局域网地址 |
 | 本机调用 ops-api | `http://127.0.0.1:8001` | 仅部署机本机访问，不对局域网开放 |
 | 正式生产 public-api | `https://<正式域名>` | HTTPS 默认端口是 443，通常不写端口 |
 
 接口文档中的 `/api/v1/...` 是路径，调用时必须放在 Base URL 后面。例如：
 
 ```text
-http://192.168.168.157:8000/api/v1/external/live-cooperations/events
-http://192.168.168.157:8000/api/v1/external/live-cooperations/10001/kols/20001
+http://192.0.2.10:8000/api/v1/external/live-cooperations/events
+http://192.0.2.10:8000/api/v1/external/live-cooperations/10001/kols/20001
 ```
 
 `PUBLIC_API_BASE_URL` 表示提供给合作方使用的标准地址；真正决定端口是否可达的是 Docker 的 `8000:8000` 端口映射、主机网络和防火墙。`OPS_API_BASE_URL` 只用于私网运维地址。当前 Compose 将 public-api 发布到所有主机网卡的 8000 端口，将 ops-api 严格限制在 `127.0.0.1:8001`。
 
 局域网 HTTP 只适合受控开发或测试验证。预发和生产合作接入应使用稳定的 HTTPS 域名，不得把现场局域网 IP 当作生产地址。
 
-## 2. 当前开发机实测结果
+## 2. 确认实际地址
 
-当前主机以太网信息：
-
-```text
-IPv4:   192.168.168.157
-网关:   192.168.168.1
-网络:   Private
-```
-
-2026-07-15 已验证：
-
-- `http://192.168.168.157:8000/health/live` 返回 `{"status":"ok"}`。
-- `http://192.168.168.157:8000/docs` 返回 HTTP 200。
-- `192.168.168.157:8001` 无法连接，这是预期的安全限制。
+本文使用文档示例地址 `192.0.2.10`。运行后续命令前，请统一替换为部署机的实际局域网地址。对外提供业务接口前，应确认测试机能访问 8000 的健康检查，但不能直接访问 8001 的运维入口。
 
 IP 可能因 DHCP 或网络切换而改变。可在部署机重新查询拥有默认网关的 IPv4：
 
@@ -55,7 +43,7 @@ Get-NetIPConfiguration |
 先在部署机启动服务：
 
 ```powershell
-Set-Location C:\kaifa\opencode\onlineMINI
+# 在仓库根目录运行
 docker compose up -d
 docker compose ps
 ```
@@ -63,9 +51,9 @@ docker compose ps
 在同一局域网的另一台 Windows 机器执行：
 
 ```powershell
-Test-NetConnection 192.168.168.157 -Port 8000
-curl.exe -i http://192.168.168.157:8000/health/live
-Start-Process http://192.168.168.157:8000/docs
+Test-NetConnection 192.0.2.10 -Port 8000
+curl.exe -i http://192.0.2.10:8000/health/live
+Start-Process http://192.0.2.10:8000/docs
 ```
 
 `TcpTestSucceeded` 应为 `True`。注意：调用方写 `localhost` 或 `127.0.0.1` 指向的是调用方自己，不是部署 onlineMINI 的机器。
@@ -89,7 +77,7 @@ New-NetFirewallRule `
 外部合作接口默认关闭。只检查 `/health/live` 不需要 HMAC；调用事件接收或状态查询前，必须在 `.env` 或秘密管理系统配置：
 
 ```dotenv
-PUBLIC_API_BASE_URL=http://192.168.168.157:8000
+PUBLIC_API_BASE_URL=http://192.0.2.10:8000
 EXTERNAL_COOPERATION_ENABLED=true
 EXTERNAL_COOPERATION_APP_ID=<partner-app-id>
 EXTERNAL_COOPERATION_APP_SECRET=<至少32位随机密钥>
@@ -160,7 +148,7 @@ New-OnlineMiniSignature `
 先替换 App ID、密钥、业务字段和回调地址。`goodsId` 等所有业务 ID 必须保持 JSON 字符串：
 
 ```powershell
-$baseUrl = 'http://192.168.168.157:8000'
+$baseUrl = 'http://192.0.2.10:8000'
 $appId = '<partner-app-id>'
 $secret = '<partner-hmac-secret>'
 $timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()
@@ -197,7 +185,7 @@ Invoke-RestMethod `
 GET 请求的 `rawBody` 是零字节，仍必须使用新的时间戳和 nonce：
 
 ```powershell
-$baseUrl = 'http://192.168.168.157:8000'
+$baseUrl = 'http://192.0.2.10:8000'
 $appId = '<partner-app-id>'
 $secret = '<partner-hmac-secret>'
 $timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()
